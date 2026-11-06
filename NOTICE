@@ -23,3 +23,9 @@ source projects. Please refer to their respective licenses:
 1. picolibc - https://github.com/picolibc/picolibc
    License: BSD-3-Clause, MIT, and similar per-file licenses
    Copyright: 2019 Keith Packard, per-file copyrights
+2. libfdt - https://github.com/dgibson/dtc
+   License: GPL/BSD-2 Clause dual-licensed. HILT elects to use and distribute
+   libfdt under BSD-2-Clause only, and not under GPL-2.0-or-later. The upstream
+   copyright notices and BSD-2-Clause license text are retained with the vendored
+   source and applicable distributions.
+   Copyright: 2007 David Gibson, per-file copyrights
