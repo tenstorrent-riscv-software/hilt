@@ -27,6 +27,13 @@ Required tools:
 * ninja
 * Python 3
 
+If not providing the platform-fw.fit via the `platform-fw` option, HILT
+will generate a placeholder image. The following tools are required:
+* binman
+* u-boot-tools
+* device-tree-compiler
+* python3-libfdt
+
 ### Building
 
 To build the application, run the following command:
@@ -40,7 +47,7 @@ The following meson options can be set at build time:
 
 | Option        | Type    | Default   | Description                                       |
 |---------------|---------|-----------|---------------------------------------------------|
-| `platform-fw` | string  | `''`      | Platform firmware binary to add to the NOR        |
+| `platform-fw` | string  | `''`      | Platform firmware FIT to add to the NOR           |
 | `frequency`   | integer | `0`       | System clock in Hz. `0` selects 24 MHz.           |
 | `baud`        | integer | `9600`    | Console baud rate.                                |
 | `platform`    | combo   | `silicon` | `silicon` (also QEMU), `haps-boot` or `haps-pcie` |
@@ -49,18 +56,18 @@ Options are set with `-D<option>=<value>`. For example, to provide a platform-fw
 
 ```sh
 meson setup build --cross-file cross/riscv32-rondel.ini \
-    -Dplatform-fw=/path/to/platform-fw.bin
+    -Dplatform-fw=/path/to/platform-fw.fit
 ```
 
 Build outputs are produced in the build/ directory:
 
 - `hilt.bin` / `hilt.elf` - the firmware targeting RCPU SRAM.
 - `hilt.simg` - a simg of hilt.bin
-- `platform-fw.simg` - a simg of the `platform-fw` binary, or of a
-   placeholder binary if none is given
-- `nor.img` - 32 MiB NOR flash image holding the simgs
-- `sd.img` - 32 MiB SD card image holding the simgs, at the same offsets as
-   in the NOR image
+- `platform-fw.fit` - a placeholder platform-fw FIT, built when no
+  `platform-fw` is given. Needs U-Boot's `binman` on `PATH`.
+- `nor.img` - 32 MiB NOR flash image holding hilt.simg and the platform-fw FIT
+- `sd.img` - 32 MiB SD card image holding the FITs and simgs, at the same
+   offsets as in the NOR image
 - `hilt-rom.bin` / `hilt-rom.elf` - bootrom image
 - `hilt-rom_h.hex` / `hilt-rom_l.hex` - bootrom memory files for HAPS
 
