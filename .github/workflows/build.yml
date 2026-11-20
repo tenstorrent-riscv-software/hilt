@@ -36,8 +36,11 @@ jobs:
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -qq -y \
             --no-install-recommends -o Dpkg::Use-Pty=0 \
+            u-boot-tools device-tree-compiler python3-libfdt \
             gcc-riscv64-unknown-elf ninja-build python3 pipx > /dev/null
           pipx install 'meson>=1.4'
+          # binman, for the placeholder platform-fw FIT; it uses apt's libfdt
+          pipx install --system-site-packages binary-manager
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Host unit tests
