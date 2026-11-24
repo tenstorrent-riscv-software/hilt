@@ -1,0 +1,28 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 Tenstorrent USA, Inc.
+ *
+ * Clock rates on the Atlantis SoC, in Hz, given the frequency of the
+ * oscillator it runs from.
+ */
+
+#pragma once
+
+#include <types.h>
+
+void clock_lsio_set_cg_enable(uint32_t mask, bool enable);
+
+/* Reference clock of the UARTs, the NOCC clock */
+uint64_t uart_clock_frequency(uint32_t osc_frequency);
+
+/* Reference clock of the QSPI controller: the NOCC clock */
+uint64_t qspi_clock_frequency(uint32_t osc_frequency);
+
+/*
+ * The SD clock is divided from the HSIO card clock. The bootrom leaves the
+ * HSIO clocks in bypass on an SD boot, which makes it the oscillator.
+ */
+uint64_t sdio_clock_frequency(uint32_t osc_frequency);
+
+/* The RCPU can run in bypass off the oscillator or off the PLL at 600MHz */
+uint64_t rcpu_clock_frequency(uint32_t osc_frequency, bool haps);
