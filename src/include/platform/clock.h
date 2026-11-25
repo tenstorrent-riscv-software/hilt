@@ -25,6 +25,14 @@ void clock_gmac_set_cg_enable(uint32_t mask, bool enable);
 
 void clock_pcie_set_cg_enable(uint32_t mask, bool enable);
 
+/* Enable the RCPU PLL and run the RCPU off it */
+int clock_rcpu_init(uint32_t osc_frequency, bool haps);
+
+/*
+ * HAPs models have no PLL. Even if the PLL is enabled and selected they will
+ * run off the osc_frequency.
+ */
+
 /* Reference clock of the UARTs, the NOCC clock */
 uint64_t uart_clock_frequency(uint32_t osc_frequency);
 
