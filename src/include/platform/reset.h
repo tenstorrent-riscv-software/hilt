@@ -55,4 +55,9 @@ void reset_release_gmac(uint32_t mask);
 void reset_pcie(uint32_t mask);
 void reset_release_pcie(uint32_t mask);
 
+/* Put the CPL through a cold and warm reset. This must be run after the Ascalon
+ * PLLs are up.
+ */
+void reset_cpl_release(void);
+
 #endif /* __PLATFORM_RESET_H__ */
