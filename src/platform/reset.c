@@ -5,6 +5,7 @@
 
 #include <platform/reset.h>
 #include <platform/soc_mmr.h>
+#include <timer.h>
 #include <types.h>
 
 /*
@@ -99,4 +100,43 @@ void reset_hold_pcie(uint32_t mask)
 void reset_release_pcie(uint32_t mask)
 {
     pcie_mmr_write(MMR_PCIE_SUBS_RST_CTL, pcie_mmr_read(MMR_PCIE_SUBS_RST_CTL) | mask);
+}
+
+static void cpl_rstctrl_set(unsigned int reg, uint32_t mask, bool set)
+{
+    uint32_t val = cpl_rstctrl_mmr_read(reg);
+
+    if (set) {
+        val |= mask;
+    } else {
+        val &= ~mask;
+    }
+    cpl_rstctrl_mmr_write(reg, val);
+}
+
+/*
+ * The reference clock may only be forced 16-cycles after the subsystem has come
+ * out of reset, in clock_asc_init().
+ */
+#define CPL_RESET_DELAY_US 1000
+
+void reset_cpl_release(void)
+{
+    udelay(CPL_RESET_DELAY_US);
+
+    /* Run all CPL clocks from the reference clock while the resets change. */
+    cpl_rstctrl_set(MMR_CPL_RSTCTRL_WARM_RESET,
+                    CPL_RSTCTRL_WARM_RESET_FORCE_SS_TO_REF_CLOCK_N, false);
+
+    /* Assert the warm reset, then the cold reset. */
+    cpl_rstctrl_set(MMR_CPL_RSTCTRL_WARM_RESET, CPL_RSTCTRL_WARM_RESET_CLUSTER_N, false);
+    cpl_rstctrl_set(MMR_CPL_RSTCTRL_COLD_RESET, CPL_RSTCTRL_COLD_RESET_CLUSTER_N, false);
+
+    /* Release them in the opposite order. */
+    cpl_rstctrl_set(MMR_CPL_RSTCTRL_COLD_RESET, CPL_RSTCTRL_COLD_RESET_CLUSTER_N, true);
+    cpl_rstctrl_set(MMR_CPL_RSTCTRL_WARM_RESET, CPL_RSTCTRL_WARM_RESET_CLUSTER_N, true);
+
+    /* Switch the CPL clocks back to their own source. */
+    cpl_rstctrl_set(MMR_CPL_RSTCTRL_WARM_RESET,
+                    CPL_RSTCTRL_WARM_RESET_FORCE_SS_TO_REF_CLOCK_N, true);
 }

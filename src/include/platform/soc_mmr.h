@@ -244,6 +244,12 @@
 #define MMR_SOC_DFD_TOP_PCIE_IOMMU_OCC   0x40C
 #define MMR_SOC_DFD_TOP_MM_IOMMU_OCC     0x410
 #define MMR_SOC_DFD_TOP_HSIO_IOMMU_OCC   0x414
+/* CPL reset unit */
+#define MMR_CPL_RSTCTRL_COLD_RESET       0x004
+#define   CPL_RSTCTRL_COLD_RESET_CLUSTER_N BIT(0) /* 0: in reset */
+#define MMR_CPL_RSTCTRL_WARM_RESET       0x008
+#define   CPL_RSTCTRL_WARM_RESET_CLUSTER_N BIT(0) /* 0: in reset */
+#define   CPL_RSTCTRL_WARM_RESET_FORCE_SS_TO_REF_CLOCK_N BIT(1)
 /* MM subsystem control block */
 #define MMR_MM_RSTN                      0x014
 #define   MM_RSTN_DSIO_VO                BIT(0)
@@ -357,11 +363,12 @@
 #define MMR_ASC_VERSION_ID               0x300
 /* clang-format on */
 
-#define SOC_MMR_BASE  0x40000000
-#define PCIE_MMR_BASE 0xA8000000
-#define MM_MMR_BASE   0xB0000000
-#define HSIO_MMR_BASE 0xB40C0000
-#define ASC_MMR_BASE  0xBF000000
+#define SOC_MMR_BASE         0x40000000
+#define CPL_RSTCTRL_MMR_BASE 0xA2102000
+#define PCIE_MMR_BASE        0xA8000000
+#define MM_MMR_BASE          0xB0000000
+#define HSIO_MMR_BASE        0xB40C0000
+#define ASC_MMR_BASE         0xBF000000
 
 #define CLOCK_GATE_DELAY_US 1000
 
@@ -373,6 +380,16 @@ static inline uint32_t soc_mmr_read(unsigned int reg)
 static inline void soc_mmr_write(unsigned int reg, uint32_t val)
 {
     mmio_write32(SOC_MMR_BASE + reg, val);
+}
+
+static inline uint32_t cpl_rstctrl_mmr_read(unsigned int reg)
+{
+    return mmio_read32(CPL_RSTCTRL_MMR_BASE + reg);
+}
+
+static inline void cpl_rstctrl_mmr_write(unsigned int reg, uint32_t val)
+{
+    mmio_write32(CPL_RSTCTRL_MMR_BASE + reg, val);
 }
 
 static inline uint32_t asc_mmr_read(unsigned int reg)
