@@ -265,6 +265,10 @@ void clock_init(void)
         }
     }
     clock_device_init();
+    rc = clock_asc_init();
+    if (rc) {
+        printf("Failure initializing the Ascalon clocks rc=%d\n", rc);
+    }
 }
 
 int platform_atlantis_init(void)

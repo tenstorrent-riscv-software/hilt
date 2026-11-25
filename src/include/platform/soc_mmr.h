@@ -335,12 +335,27 @@
 #define   HSIO_SD_SYS_CFG_INT_TMCLK_STABLE    BIT(3)
 #define   HSIO_SD_SYS_CFG_CARD_DETECT_N       BIT(4) /* 0: card present */
 #define   HSIO_SD_SYS_CFG_CARD_WRITE_PROT_N   BIT(5) /* 1: not write protected */
+/* Ascalon subsystem control block */
+#define MMR_ASC_SC_PLL_CFG               0x000
+#define MMR_ASC_SC_PLL_STAT              0x008
+#define MMR_ASC_FB_PLL_CFG               0x010
+#define MMR_ASC_FB_PLL_STAT              0x018
+#define MMR_ASC_SS_FB_CLK_MUX            0x028
+#define   ASC_SS_FB_CLK_MUX_FB_PLL       BIT(0) /* 0: reference clock, 1: FB PLL */
+#define MMR_ASC_CL_CFG                   0x050
+#define   ASC_CL_CFG_FORCE_SS_TO_REF_CLOCK_N BIT(7)
+#define MMR_ASC_CL_STAT                  0x060
+#define   ASC_CL_STAT_SFT_RST_DONE       BIT(1)
+#define MMR_ASC_MMCAB_CFG0               0x080
+#define   ASC_MMCAB_CFG0_DEFAULT         0x0000013fU
+#define MMR_ASC_VERSION_ID               0x300
 /* clang-format on */
 
 #define SOC_MMR_BASE  0x40000000
 #define PCIE_MMR_BASE 0xA8000000
 #define MM_MMR_BASE   0xB0000000
 #define HSIO_MMR_BASE 0xB40C0000
+#define ASC_MMR_BASE  0xBF000000
 
 #define CLOCK_GATE_DELAY_US 1000
 
@@ -352,6 +367,16 @@ static inline uint32_t soc_mmr_read(unsigned int reg)
 static inline void soc_mmr_write(unsigned int reg, uint32_t val)
 {
     mmio_write32(SOC_MMR_BASE + reg, val);
+}
+
+static inline uint32_t asc_mmr_read(unsigned int reg)
+{
+    return mmio_read32(ASC_MMR_BASE + reg);
+}
+
+static inline void asc_mmr_write(unsigned int reg, uint32_t val)
+{
+    mmio_write32(ASC_MMR_BASE + reg, val);
 }
 
 /* The PCIe bus has to be out of reset and clocked for these to complete. */
