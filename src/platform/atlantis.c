@@ -237,6 +237,7 @@ void clock_init(void)
             clock_hsio_init(true);
             clock_hsio_set_cg_enable(HSIO_BLK_CG_SDIO0, true);
             reset_release_hsio(HSIO_BLK_RST_SDIO0);
+            clock_sd_sys_cfg(MMR_HSIO_SDIO0_SYS_CFG);
         }
         return;
     }
