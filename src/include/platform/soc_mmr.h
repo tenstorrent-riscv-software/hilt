@@ -340,6 +340,12 @@
 #define MMR_ASC_SC_PLL_STAT              0x008
 #define MMR_ASC_FB_PLL_CFG               0x010
 #define MMR_ASC_FB_PLL_STAT              0x018
+#define MMR_ASC_SS_CLK_CG                0x020
+#define   ASC_SS_CLK_CG_MMCAB            BIT(0)
+#define   ASC_SS_CLK_CG_FB               BIT(1)
+#define   ASC_SS_CLK_CG_SC               BIT(2)
+#define   ASC_SS_CLK_CG_REF              BIT(3)
+#define   ASC_SS_CLK_CG_ALL              0x0000000fU
 #define MMR_ASC_SS_FB_CLK_MUX            0x028
 #define   ASC_SS_FB_CLK_MUX_FB_PLL       BIT(0) /* 0: reference clock, 1: FB PLL */
 #define MMR_ASC_CL_CFG                   0x050
