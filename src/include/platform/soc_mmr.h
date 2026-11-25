@@ -252,9 +252,15 @@
 #define   HSIO_GMAC_CRG_CFG_GMAC0_XRSTN  (1U << 0)
 #define   HSIO_GMAC_CRG_CFG_GMAC1_XRSTN  (1U << 1)
 #define   HSIO_GMAC_CRG_CFG_XRSTN_ALL    0x00000003U
+/* PCIe subsystem control block */
+#define MMR_PCIE_SUBS_RST_CTL            0x000
+#define   PCIE_SUBS_RST_CTL_ALL          0x000007ffU
+#define MMR_PCIE_SUBS_CG_CTL             0x004
+#define   PCIE_SUBS_CG_CTL_ALL           0x0000ffffU
 /* clang-format on */
 
 #define SOC_MMR_BASE  0x40000000
+#define PCIE_MMR_BASE 0xA8000000
 #define MM_MMR_BASE   0xB0000000
 #define HSIO_MMR_BASE 0xB40C0000
 
