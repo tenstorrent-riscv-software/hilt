@@ -133,7 +133,8 @@ static const struct pll_dividers pcie_pll_dividers = {
 /* PLL enable register */
 #define PLL_EN_PLL_EN BIT(0) /* 1: PLL is powered on */
 
-#define PLL_LOCK_TIMEOUT_US 100000
+#define PLL_LOCK_TIMEOUT_US  100000
+#define ASC_RESET_TIMEOUT_US 100000
 
 static uint64_t pll_frequency(uint32_t osc_frequency, const struct pll_dividers *div)
 {
@@ -442,6 +443,7 @@ static void asc_force_ref_clock(bool force)
 
 int clock_asc_init(void)
 {
+    uint64_t timeout;
     int fb_rc;
     int sc_rc;
 
@@ -461,8 +463,28 @@ int clock_asc_init(void)
     sc_rc = asc_pll_init("SC", MMR_ASC_SC_PLL_CFG, MMR_ASC_SC_PLL_STAT,
                          &asc_sc_pll_dividers, 0);
 
+    asc_mmr_write(MMR_ASC_MMCAB_CFG0, ASC_MMCAB_CFG0_DEFAULT);
+
+    /* Open all Ascalon subsystem clock gates */
+    asc_mmr_write(MMR_ASC_SS_CLK_CG, ASC_SS_CLK_CG_ALL);
+
+    /* Wait for the subsystem to come out of its soft reset. */
+    timeout_start(&timeout, ASC_RESET_TIMEOUT_US);
+    while (!(asc_mmr_read(MMR_ASC_CL_STAT) & ASC_CL_STAT_SFT_RST_DONE)) {
+        if (timeout_expired(&timeout)) {
+            /* The clocks are left on the reference clock. */
+            printf("clock: Ascalon did not come out of soft reset\n");
+            return -ETIMEDOUT;
+        }
+    }
+
+    /*
+     * The specification does not say what to do when only one of the PLL is
+     * locked. This switches the Ascalon clocks to their own source only if both
+     * PLLs are locked. Otherwise leave Asacalon reference clock so it is
+     * hopefully obvious. asc_pll_init would of printed an errors as well.
+     */
     if (!fb_rc && !sc_rc) {
-        /* Switch the Ascalon clocks to their own source if PLLs locked */
         asc_force_ref_clock(false);
     }
     return fb_rc ? fb_rc : sc_rc;
