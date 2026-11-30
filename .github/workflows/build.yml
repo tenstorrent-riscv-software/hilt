@@ -26,9 +26,10 @@ jobs:
 
       - name: Install toolchain and build tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            gcc-riscv64-unknown-elf ninja-build python3 pipx
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -qq -y \
+            --no-install-recommends -o Dpkg::Use-Pty=0 \
+            gcc-riscv64-unknown-elf ninja-build python3 pipx > /dev/null
           pipx install 'meson>=1.4'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
