@@ -29,3 +29,6 @@ source projects. Please refer to their respective licenses:
    copyright notices and BSD-2-Clause license text are retained with the vendored
    source and applicable distributions.
    Copyright: 2007 David Gibson, per-file copyrights
+3. LLVM compiler-rt - https://github.com/llvm/llvm-project
+   License: Apache License 2.0 with LLVM Exceptions (lib/compiler-rt/LICENSE.TXT)
+   Copyright: LLVM Project contributors
