@@ -50,12 +50,15 @@ SECTIONS
     } > REGION_TEXT
 
     .text : {
+        __text_start = .;
         *(.text._start)
         /*
          * RCPU boot settings map at a fixed offset, image base + 0x400,
-         * defined in src/include/platform/layout.h.
+         * defined in src/include/platform/layout.h. The offset is written
+         * relative to a symbol because GNU ld reads a bare constant here as
+         * section-relative while lld reads it as an absolute address.
          */
-        . = 0x200;
+        . = __text_start + 0x200;
         PROVIDE(__boot_settings = .);
         KEEP(*(.boot_settings))
         *(.text*)
