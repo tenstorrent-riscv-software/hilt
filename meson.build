@@ -80,8 +80,25 @@ if meson.is_cross_build()
   # Upstream exports 'picolibc_dep' (its own comment saying 'libc_dep' is stale).
   libc_dep = picolibc.get_variable('picolibc_dep')
 
-  # libgcc must follow libc.a; gcc's driver picks the rv32imafdc/ilp32d multilib.
-  libgcc_dep = declare_dependency(link_args: ['-lgcc'])
+  # Compiler builtins so the toolchain doesn't depend on libgcc.
+  # See lib/compiler-rt/README.md for adding more if future changes
+  # require more.
+  compiler_rt_sources = files(
+    'lib/compiler-rt/builtins/ashldi3.c',
+    'lib/compiler-rt/builtins/ashrdi3.c',
+    'lib/compiler-rt/builtins/divdi3.c',
+    'lib/compiler-rt/builtins/lshrdi3.c',
+    'lib/compiler-rt/builtins/moddi3.c',
+    'lib/compiler-rt/builtins/udivdi3.c',
+    'lib/compiler-rt/builtins/udivmoddi4.c',
+    'lib/compiler-rt/builtins/umoddi3.c',
+  )
+  compiler_rt = static_library(
+    'compiler_rt_builtins',
+    compiler_rt_sources,
+    dependencies: libc_dep,
+    override_options: ['werror=false', 'warning_level=0'],
+  )
 
   # Link to maskrom for bootrom and sram for first stage bootloader
   linker_variants = {
@@ -130,7 +147,8 @@ if meson.is_cross_build()
       name + '.elf',
       sources,
       include_directories: hilt_inc,
-      dependencies: [libc_dep, libgcc_dep],
+      dependencies: libc_dep,
+      link_with: compiler_rt,
       link_args: [
         '-T' + linker_script.full_path(),
         '-Wl,-Map=' + name + '.map',
