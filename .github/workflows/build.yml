@@ -15,9 +15,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request supersedes the older run.
+# Release runs are left alone so the images always get attached.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -68,6 +75,7 @@ jobs:
     if: github.event_name == 'release'
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
