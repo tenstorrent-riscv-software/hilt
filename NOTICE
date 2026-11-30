@@ -35,6 +35,9 @@ source projects. Please refer to their respective licenses:
 2. picolibc - https://github.com/picolibc/picolibc
    License: BSD-3-Clause, MIT, and similar per-file licenses
    Copyright: 2019 Keith Packard, per-file copyrights
+3. LLVM compiler-rt - https://github.com/llvm/llvm-project
+   License: Apache License 2.0 with LLVM Exceptions (lib/compiler-rt/LICENSE.TXT)
+   Copyright: LLVM Project contributors
 
 Additional third-party dependencies may be included through Zephyr's module
 system. Please refer to the Zephyr documentation and the west.yml manifest
