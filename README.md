@@ -2,13 +2,13 @@
 
 # HILT
 
-## Overiew
+## Overview
 HILT is the bootloader for the Tenstorrent Atlantis SoC System Management
 Controller (SMC). Runs on the Rondel based RCPU, the Atlantis SMC.
 
 HILT can be compiled to run in maskrom, as hilt-bootrom, or in SRAM, as
 the first stage bootloader (FSBL), hilt. hilt-bootrom is not the actual
-Atlantis bootrom but the intention is that it is functionaly equivalent
+Atlantis bootrom but the intention is that it is functionally equivalent
 and can be used as a reference project.
 
 ### Hardware Support
@@ -25,11 +25,11 @@ Required tools:
 * riscv64-unknown-elf-gcc
 * meson
 * ninja
-* Python 3.
+* Python 3
 
 ### Building
 
-To build the applicaiton, run the following command:
+To build the application, run the following command:
 
 ```sh
 meson setup build --cross-file cross/riscv32-rondel.ini
@@ -38,14 +38,14 @@ ninja -C build
 
 The following meson options can be set at build time:
 
-| Option        | Type    | Default | Description                              |
-|---------------|---------|---------|------------------------------------------|
-| `platform-fw` | string  | `''`    | Platform firmware binary to add to the NOR |
-| `frequency`   | integer | `0`     | System clock in Hz. `0` selects 24 MHz.  |
-| `baud     `   | integer | `9600`  | Console baud rate.                       |
+| Option        | Type    | Default   | Description                                       |
+|---------------|---------|-----------|---------------------------------------------------|
+| `platform-fw` | string  | `''`      | Platform firmware binary to add to the NOR        |
+| `frequency`   | integer | `0`       | System clock in Hz. `0` selects 24 MHz.           |
+| `baud`        | integer | `9600`    | Console baud rate.                                |
 | `platform`    | combo   | `silicon` | `silicon` (also QEMU), `haps-boot` or `haps-pcie` |
 
-Options are set with `-D<option>=<value>`. For example, to provide a placeform-fw binary:
+Options are set with `-D<option>=<value>`. For example, to provide a platform-fw binary:
 
 ```sh
 meson setup build --cross-file cross/riscv32-rondel.ini \
@@ -56,12 +56,11 @@ Build outputs are produced in the build/ directory:
 
 - `hilt.bin` / `hilt.elf` - the firmware targeting RCPU SRAM.
 - `hilt.simg` - a simg of hilt.bin
-- `platform-fw.simg` - a simg of the `platform-fw` binary, if one is given
+- `platform-fw.simg` - a simg of the `platform-fw` binary, or of a
+   placeholder binary if none is given
 - `nor.img` - 32 MiB NOR flash image holding the simgs
 - `hilt-rom.bin` / `hilt-rom.elf` - bootrom image
-- `hilt-rom_h.hex` / `hilt-rom_l.hex` - bootrom memory files for HAPs
-- `platform-fw.simg` - a simg of the platform-fw. Currently this is a
-   placeholder binary.
+- `hilt-rom_h.hex` / `hilt-rom_l.hex` - bootrom memory files for HAPS
 
 ### Host unit tests
 
@@ -75,7 +74,7 @@ meson test -C build-host
 ### Boot test on QEMU
 
 The generated NOR image can be tested on the `tt-atlantis` machine on
-Tenstorrent QEMU fork. It requires a QEMU build at ../out/qemu; set
+the Tenstorrent QEMU fork. It requires a QEMU build at ../out/qemu; set
 `QEMU_BUILD` to use a build somewhere else. By default, the ZSBL
 (qemu/pc-bios/tt-zsbl) will boot first and load HILT from the nor image
 before handing off execution to HILT.
