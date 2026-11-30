@@ -33,6 +33,11 @@ jobs:
           pipx install 'meson>=1.4'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Host unit tests
+        run: |
+          meson setup build-host
+          meson test -C build-host --print-errorlogs
+
       - name: Configure
         run: meson setup build --cross-file cross/riscv32-rondel.ini
 
