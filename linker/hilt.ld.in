@@ -42,12 +42,26 @@ REGION_ALIAS("REGION_DATA_LMA", @DATA_LMA_REGION@)
 /* 1 when the code is linked into the mask ROM, i.e. this is the bootrom image. */
 PROVIDE(__is_bootrom = ORIGIN(REGION_TEXT) == ORIGIN(rom));
 
+/*
+ * One segment per permission set. Left to itself the linker merges everything
+ * in the single SRAM region into one RWX segment. The segments are not page
+ * aligned: the images are flat binaries, placed by section address.
+ */
+PHDRS
+{
+    header PT_LOAD FLAGS(4);    /* R   */
+    text   PT_LOAD FLAGS(5);    /* R X */
+    rodata PT_LOAD FLAGS(4);    /* R   */
+    data   PT_LOAD FLAGS(6);    /* RW, initialised: loaded from REGION_DATA_LMA */
+    bss    PT_LOAD FLAGS(6);    /* RW, no load */
+}
+
 SECTIONS
 {
     /* 512-byte SIMG header placeholder; see src/arch/riscv/header.S. */
     .binary_header : {
         KEEP(*(.binary_header))
-    } > REGION_TEXT
+    } > REGION_TEXT :header
 
     .text : {
         __text_start = .;
@@ -62,19 +76,19 @@ SECTIONS
         PROVIDE(__boot_settings = .);
         KEEP(*(.boot_settings))
         *(.text*)
-    } > REGION_TEXT
+    } > REGION_TEXT :text
 
     /* Build banner, greppable in the binary. */
     .build_info : {
         KEEP(*(.build_info))
-    } > REGION_TEXT
+    } > REGION_TEXT :rodata
 
     . = ALIGN(4);
     .rodata : {
         PROVIDE(__rodata_start = .);
         *(.rodata*)
         *(.srodata*)
-    } > REGION_TEXT
+    } > REGION_TEXT :rodata
     . = ALIGN(4);
     PROVIDE(__rodata_end = .);
     PROVIDE(__rodata_lma = LOADADDR(.rodata));
@@ -85,7 +99,7 @@ SECTIONS
         __global_pointer$ = . + 0x800;
         *(.sdata*)
         *(.data*)
-    } > REGION_DATA AT> REGION_DATA_LMA
+    } > REGION_DATA AT> REGION_DATA_LMA :data
     . = ALIGN(4);
     PROVIDE(__data_end = .);
     PROVIDE(__data_lma = LOADADDR(.data));
@@ -96,7 +110,7 @@ SECTIONS
         *(.bss*)
         *(COMMON)
         . = ALIGN(4);
-    } > REGION_DATA
+    } > REGION_DATA AT> REGION_DATA :bss
     . = ALIGN(4);
     PROVIDE(__bss_end = .);
 
@@ -105,7 +119,7 @@ SECTIONS
         __heap_start = .;
         . = ORIGIN(REGION_DATA) + LENGTH(REGION_DATA) - __stack_size;
         __heap_end = .;
-    } > REGION_DATA
+    } > REGION_DATA AT> REGION_DATA :bss
 
     __stack_top = ORIGIN(REGION_DATA) + LENGTH(REGION_DATA);
 }
