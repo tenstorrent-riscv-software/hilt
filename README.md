@@ -43,6 +43,10 @@ meson setup build --cross-file cross/riscv32-rondel.ini
 ninja -C build
 ```
 
+To build with clang and lld use `cross/riscv32-rondel-clang.ini`. Note that the
+toolchain must have the RISC-V backend enabled. On macOS `brew install llvm lld`
+and set `PATH="$(brew --prefix llvm)/bin:$PATH"`.
+
 The following meson options can be set at build time:
 
 | Option        | Type    | Default   | Description                                       |
