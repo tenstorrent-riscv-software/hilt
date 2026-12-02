@@ -1,0 +1,32 @@
+# libfdt in HILT
+
+hilt/lib/libfdt/ is an unmodified copy of upstream libfdt that is distributed
+with the dtc project hosted at github.com/dgibson/dtc.git.
+
+The only addition to the upstream source is this file, README.license from dtc,
+and BSD-2-Clause 2 from dtc. The upstream meson.build is not used, hilt's own
+meson.build compiles the sources.
+
+Local libfdt changes should be kept to a minimum, and submitted upstream if
+possible.
+
+The files were imported from the following:
+
+  Source: https://github.com/dgibson/dtc
+  Tag:    v1.8.1
+  Commit: 8f48565e5cfedc74d3f7512f1e0188e9d85dc1de
+
+To reproduce, from the root of the hilt repository:
+
+  sha=8f48565e5cfedc74d3f7512f1e0188e9d85dc1de
+  url=https://raw.githubusercontent.com/dgibson/dtc/$sha
+  mkdir -p lib/libfdt
+  for f in BSD-2-Clause README.license; do
+    curl -fsSL -o lib/libfdt/$f $url/$f
+  done
+  for f in .gitignore Makefile.libfdt TODO fdt.c fdt.h fdt_addresses.c \
+           fdt_check.c fdt_empty_tree.c fdt_overlay.c fdt_ro.c fdt_rw.c \
+           fdt_strerror.c fdt_sw.c fdt_wip.c libfdt.h libfdt_env.h \
+           libfdt_internal.h meson.build sbom.cdx.json version.lds; do
+    curl -fsSL -o lib/libfdt/$f $url/libfdt/$f
+  done

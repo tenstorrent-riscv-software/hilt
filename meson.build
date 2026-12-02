@@ -12,6 +12,7 @@ project(
     'warning_level=2',
     'werror=true',
     'buildtype=minsize',
+    'b_staticpic=false',
   ],
 )
 
@@ -33,6 +34,22 @@ python = find_program('python3')
 bin2hex = files('tools/bin2hex.py')
 mksimg= files('tools/mksimg.py')
 mknor = files('tools/mknor.py')
+
+# Vendored libfdt is not built from lib/libfdt/meson.build. The headers are
+# system includes so that warnings in them do not fail hilt's werror build.
+libfdt_inc = include_directories('lib/libfdt', is_system: true)
+libfdt_sources = files(
+  'lib/libfdt/fdt.c',
+  'lib/libfdt/fdt_addresses.c',
+  'lib/libfdt/fdt_check.c',
+  'lib/libfdt/fdt_empty_tree.c',
+  'lib/libfdt/fdt_overlay.c',
+  'lib/libfdt/fdt_ro.c',
+  'lib/libfdt/fdt_rw.c',
+  'lib/libfdt/fdt_strerror.c',
+  'lib/libfdt/fdt_sw.c',
+  'lib/libfdt/fdt_wip.c',
+)
 
 if meson.is_cross_build()
   # ---- Firmware ----
@@ -83,6 +100,23 @@ if meson.is_cross_build()
   # libgcc must follow libc.a; gcc's driver picks the rv32imafdc/ilp32d multilib.
   libgcc_dep = declare_dependency(link_args: ['-lgcc'])
 
+  # libfdt needs libc_dep for picolibc's headers.
+  libfdt = static_library(
+    'fdt',
+    libfdt_sources,
+    include_directories: libfdt_inc,
+    dependencies: [libc_dep],
+    # gcc 13.2 in gnu2x mode at -O2/-Os does not let unsigned char alias other
+    # types (GCC PR 111884, fixed in 13.3). It warns about libfdt's byte swap
+    # macros and can miscompile such code, so build libfdt with
+    # -fno-strict-aliasing. This can be dropped once gcc >= 13.3.
+    c_args: ['-fno-strict-aliasing'],
+  )
+  libfdt_dep = declare_dependency(
+    include_directories: libfdt_inc,
+    link_with: libfdt,
+  )
+
   # Link to maskrom for bootrom and sram for first stage bootloader
   linker_variants = {
     'sram': {'TEXT_REGION': 'sram', 'DATA_REGION': 'sram',  'DATA_LMA_REGION': 'sram'},
@@ -130,7 +164,8 @@ if meson.is_cross_build()
       name + '.elf',
       sources,
       include_directories: hilt_inc,
-      dependencies: [libc_dep, libgcc_dep],
+      # libfdt.a needs string functions from libc.a, so it links first.
+      dependencies: [libfdt_dep, libc_dep, libgcc_dep],
       link_args: [
         '-T' + linker_script.full_path(),
         '-Wl,-Map=' + name + '.map',
@@ -244,4 +279,14 @@ else
   )
 
   test('simg', test_simg, args: [golden_simg])
+
+  libfdt = static_library(
+    'fdt',
+    libfdt_sources,
+    include_directories: libfdt_inc,
+  )
+  libfdt_dep = declare_dependency(
+    include_directories: libfdt_inc,
+    link_with: libfdt,
+  )
 endif
