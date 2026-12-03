@@ -35,9 +35,9 @@ static int wait_busy(unsigned long base)
 
 int uart_dw_16550_init(unsigned long base, uint64_t clock_freq, unsigned int baud)
 {
-    uint8_t dlf_bits;
+    uint8_t dlf_bits, old_dlf;
     uint64_t ratio;
-    uint16_t divisor;
+    uint64_t divisor;
     uint8_t fract;
     uint64_t timeout;
     int rc;
@@ -57,6 +57,7 @@ int uart_dw_16550_init(unsigned long base, uint64_t clock_freq, unsigned int bau
     if (rc) {
         return rc;
     }
+    old_dlf = mmio_read8(base + UART_DW_DLF);
     mmio_write8(base + UART_DW_DLF, 0xff);
     dlf_bits = mmio_read8(base + UART_DW_DLF);
 
@@ -75,6 +76,16 @@ int uart_dw_16550_init(unsigned long base, uint64_t clock_freq, unsigned int bau
             divisor = (ratio + 8) >> 4;
             fract   = 0;
         }
+    }
+
+    /*
+     * The divisor latch is 16 bits. Reject a divisor that does not fit, or
+     * that is 0, instead of programming a truncated one: the reference clock
+     * is too fast or too slow for this baud rate. Leave the UART as it was.
+     */
+    if (divisor == 0 || divisor > 0xffffU) {
+        mmio_write8(base + UART_DW_DLF, old_dlf);
+        return -ERANGE;
     }
 
     /* Designware has a busy state, check it before the LCR writes */
@@ -98,7 +109,7 @@ int uart_dw_16550_init(unsigned long base, uint64_t clock_freq, unsigned int bau
 
     /* Fractional divisor, then the common 16550 setup programs the rest */
     mmio_write8(base + UART_DW_DLF, fract);
-    uart_8250_init(base, divisor);
+    uart_8250_init(base, (uint16_t)divisor);
 
     return 0;
 }

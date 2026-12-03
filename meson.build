@@ -141,6 +141,8 @@ if meson.is_cross_build()
     'src/drivers/mmc/sdhci.c',
     'src/drivers/mmc/sd_card.c',
     'src/platform/atlantis.c',
+    'src/platform/reset.c',
+    'src/platform/clock.c',
     'src/main.c',
     'src/timer.c',
     image_sources,
