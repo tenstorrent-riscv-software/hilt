@@ -426,7 +426,8 @@ static int sd_init(struct sdhci *host, struct sd_card *card)
 {
     int rc;
 
-    rc = sdhci_init(host, SDIO0_BASE, sdio_clock_frequency(boot_settings.frequency));
+    rc = sdhci_init(host, SDIO0_BASE,
+                    sdio_clock_frequency(boot_settings.frequency, is_haps()));
     if (rc) {
         return rc;
     }
