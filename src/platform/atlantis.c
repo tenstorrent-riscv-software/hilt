@@ -529,36 +529,54 @@ static struct sd_card sd_card;
 
 /*
  * Images are read into place a byte range at a time. Only whole blocks can be
- * read from the card, so the end of a range that stops part way through a
- * block goes through this buffer.
+ * read from the card, so the start and the end of a range that do not fall on
+ * a block boundary go through this buffer.
  */
 static uint8_t sd_bounce[SD_BLOCK_SIZE];
 
 static int load_sd_image(void *ctx, uint32_t off, void *buf, size_t len)
 {
     const struct sd_card *card = ctx;
-    size_t blocks = len / SD_BLOCK_SIZE;
-    size_t tail = len % SD_BLOCK_SIZE;
     uint64_t lba = off / SD_BLOCK_SIZE;
+    size_t head = off % SD_BLOCK_SIZE;
+    uint8_t *dest = buf;
+    size_t blocks, n;
     int rc;
 
-    /* Every image starts on a block boundary. */
-    if (off % SD_BLOCK_SIZE) {
-        return -EINVAL;
+    /* A range that starts part way through a block. */
+    if (head && len) {
+        rc = sd_card_read_blocks(card, lba, sd_bounce, 1);
+        if (rc) {
+            return rc;
+        }
+        n = SD_BLOCK_SIZE - head;
+        if (n > len) {
+            n = len;
+        }
+        memcpy(dest, sd_bounce + head, n);
+        dest += n;
+        len -= n;
+        lba++;
     }
 
+    blocks = len / SD_BLOCK_SIZE;
     if (blocks) {
-        rc = sd_card_read_blocks(card, lba, buf, blocks);
+        rc = sd_card_read_blocks(card, lba, dest, blocks);
         if (rc) {
             return rc;
         }
+        dest += blocks * SD_BLOCK_SIZE;
+        len -= blocks * SD_BLOCK_SIZE;
+        lba += blocks;
     }
-    if (tail) {
-        rc = sd_card_read_blocks(card, lba + blocks, sd_bounce, 1);
+
+    /* A range that stops part way through a block. */
+    if (len) {
+        rc = sd_card_read_blocks(card, lba, sd_bounce, 1);
         if (rc) {
             return rc;
         }
-        memcpy((uint8_t *)buf + blocks * SD_BLOCK_SIZE, sd_bounce, tail);
+        memcpy(dest, sd_bounce, len);
     }
     return 0;
 }
