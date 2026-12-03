@@ -393,9 +393,46 @@ uint64_t qspi_clock_frequency(uint32_t osc_frequency, bool haps)
     return nocc_clock_frequency(osc_frequency, haps);
 }
 
-uint64_t sdio_clock_frequency(uint32_t osc_frequency)
+/* The HSIO PLL output is the oscillator while the PLL is off or bypassed. */
+static uint64_t hsio_clock_frequency(uint32_t osc_frequency)
 {
-    return osc_frequency;
+    if (!(soc_mmr_read(MMR_SOC_PLL_HSIO_EN) & PLL_EN_PLL_EN) ||
+        (soc_mmr_read(MMR_SOC_PLL_HSIO_CFG) & PLL_CFG_BYPASS)) {
+        return osc_frequency;
+    }
+    return pll_frequency(osc_frequency, &hsio_pll_dividers);
+}
+
+uint64_t sdio_clock_frequency(uint32_t osc_frequency, bool haps)
+{
+    uint32_t cfg, div;
+
+    /* The HAPS models clock the SD controller at the oscillator rate. */
+    if (haps) {
+        return osc_frequency;
+    }
+
+    /*
+     * The dividers are behind the HSIO bus. If the bus is not out of reset
+     * assume still in bypass.
+     */
+    if (!bus_enabled(SOC_BUS_RSTN_HSIO_CLK, SOC_BUS_CG_HSIO)) {
+        return osc_frequency;
+    }
+
+    cfg = hsio_mmr_read(MMR_HSIO_CLK_DIV_CFG);
+
+    /*
+     * The card clock is either the HSIO rtc clock, divided from the
+     * oscillator, or the HSIO PLL clock through the card clock divider.
+     */
+    if (!(hsio_mmr_read(MMR_HSIO_CLK_DIV_CFG1) & HSIO_CLK_DIV_CFG1_SDIO0_CC_CLK_SEL)) {
+        div = (cfg & HSIO_CLK_DIV_CFG_RTC_MASK) >> HSIO_CLK_DIV_CFG_RTC_SHIFT;
+        return osc_frequency / (div + 1);
+    }
+
+    div = (cfg & HSIO_CLK_DIV_CFG_SDIO0_CC_MASK) >> HSIO_CLK_DIV_CFG_SDIO0_CC_SHIFT;
+    return hsio_clock_frequency(osc_frequency) / (div + 1);
 }
 
 static bool rcpu_on_pll(void)
