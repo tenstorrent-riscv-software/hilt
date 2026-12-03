@@ -54,11 +54,8 @@ uint64_t uart_clock_frequency(uint32_t osc_frequency, bool haps);
 /* Reference clock of the QSPI controller: the NOCC clock */
 uint64_t qspi_clock_frequency(uint32_t osc_frequency, bool haps);
 
-/*
- * The SD clock is divided from the HSIO card clock. The bootrom leaves the
- * HSIO clocks in bypass on an SD boot, which makes it the oscillator.
- */
-uint64_t sdio_clock_frequency(uint32_t osc_frequency);
+/* Reference clock for the SDIO controller; dervived from the HSIO clock. */
+uint64_t sdio_clock_frequency(uint32_t osc_frequency, bool haps);
 
 /* The RCPU can run in bypass off the oscillator or off the PLL at 600MHz */
 uint64_t rcpu_clock_frequency(uint32_t osc_frequency, bool haps);
