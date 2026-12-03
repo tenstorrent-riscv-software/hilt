@@ -25,6 +25,10 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # To fetch the size numbers of main's build
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,6 +59,71 @@ jobs:
         run: |
           riscv64-unknown-elf-size build/hilt.elf build/hilt-rom.elf
           ls -l build/hilt.bin build/hilt-rom.bin
+
+      - name: Collect sizes
+        run: |
+          mkdir sizes
+          python3 tools/size_report.py collect \
+            --image hilt=build/hilt.elf --image hilt-rom=build/hilt-rom.elf \
+            -o sizes/head.json
+
+      - name: Fetch baseline from main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          # What this build should be compared against: the tip of main for a
+          # pull request, the previous commit for a push to main. Other builds
+          # are compared against whatever main's newest build is.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before) || '' }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # The baseline is whatever the build of main last uploaded, so it
+          # moves forward each time something is merged. Prefer the run for
+          # the exact base commit, and fall back to the newest one.
+          # Not being able to ask is not worth failing the build over.
+          if ! runs=$(gh api "repos/$REPO/actions/workflows/build.yml/runs?branch=main&event=push&status=success&per_page=50"); then
+            echo "::warning::Could not list the builds of main, reporting without a baseline"
+            runs='{}'
+          fi
+          run=$(jq -c --arg sha "$BASE_SHA" '
+            (.workflow_runs // []) |
+            (map(select(.head_sha == $sha))[0] // .[0] // empty) |
+            {id, head_sha}' <<<"$runs")
+          base_sha=
+          if [ -n "$run" ]; then
+            id=$(jq -r .id <<<"$run")
+            if gh run download "$id" --repo "$REPO" --name size-report --dir base-report; then
+              cp base-report/head.json sizes/base.json
+              base_sha=$(jq -r .head_sha <<<"$run")
+            else
+              echo "Run $id on main has no size data"
+            fi
+          else
+            echo "No successful build of main found"
+          fi
+          if [ -n "$BASE_SHA" ] && [ -n "$base_sha" ] && [ "$base_sha" != "$BASE_SHA" ]; then
+            echo "::notice::No finished build of $BASE_SHA, comparing with main at $base_sha instead"
+          fi
+          jq -n --arg pr "$PR_NUMBER" --arg sha "$base_sha" --arg wanted "$BASE_SHA" \
+            '{pr: (($pr | tonumber?) // null), base_sha: $sha, wanted_sha: $wanted}' > sizes/meta.json
+          cat sizes/meta.json
+
+      - name: Size report
+        run: |
+          python3 tools/size_report.py compare \
+            --head sizes/head.json --base sizes/base.json \
+            --base-sha "$(jq -r .base_sha sizes/meta.json)" \
+            --wanted-base-sha "$(jq -r .wanted_sha sizes/meta.json)" >> "$GITHUB_STEP_SUMMARY"
+
+      # Builds of main use this as the baseline for later builds. For a pull
+      # request, which cannot comment on itself when it comes from a fork,
+      # the size-comment workflow picks it up and posts it.
+      - name: Upload size report
+        uses: actions/upload-artifact@v7
+        with:
+          name: size-report
+          path: sizes
+          if-no-files-found: error
 
       - name: Upload images
         uses: actions/upload-artifact@v7
