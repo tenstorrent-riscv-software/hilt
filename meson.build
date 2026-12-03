@@ -144,6 +144,7 @@ if meson.is_cross_build()
     'src/platform/atlantis.c',
     'src/platform/reset.c',
     'src/platform/clock.c',
+    'src/platform/pinctrl.c',
     'src/main.c',
     'src/timer.c',
     image_sources,

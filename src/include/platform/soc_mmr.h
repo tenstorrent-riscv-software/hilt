@@ -308,6 +308,7 @@
 #define   ASC_VERSION_ID_SFT_RST_DONE    0x20260128U
 
 #define SOC_MMR_BASE    0x40000000
+#define IO_CTRL_BASE    0x40060000 /* pin control, see platform/pinctrl.h */
 #define PCIE_MMR_BASE   0xA8000000
 #define MM_MMR_BASE     0xB0000000
 #define HSIO_MMR_BASE   0xB40C0000

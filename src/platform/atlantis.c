@@ -19,6 +19,7 @@
 #include <image/boot_image.h>
 #include <image/simg.h>
 #include <platform/layout.h>
+#include <platform/pinctrl.h>
 #include <platform/reset.h>
 #include <platform/settings_table.h>
 #include <platform/soc_mmr.h>
