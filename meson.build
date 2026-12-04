@@ -30,6 +30,8 @@ hilt_inc = include_directories(
 # simg parsing source code. Must be able to be compiled on the host for testing
 image_sources = files('src/crc32.c', 'src/image/simg.c', 'src/image/boot_image.c')
 fit_sources = files('src/image/fit.c')
+# Block device code, also compiled on the host for testing
+block_sources = files('src/block/block.c')
 
 python = find_program('python3')
 bin2hex = files('tools/bin2hex.py')
@@ -163,6 +165,7 @@ if meson.is_cross_build()
     'src/main.c',
     'src/timer.c',
     image_sources,
+    block_sources,
     build_info_c,
   ]
 
@@ -351,4 +354,19 @@ else
   )
 
   test('fit', test_fit)
+
+  block_lib = static_library(
+    'block',
+    block_sources,
+    include_directories: hilt_inc,
+  )
+
+  test_block = executable(
+    'test_block',
+    'tests/host/test_block.c',
+    include_directories: hilt_inc,
+    link_with: block_lib,
+  )
+
+  test('block', test_block)
 endif
