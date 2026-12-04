@@ -192,21 +192,37 @@ static int pll_init(unsigned long cfg_reg, unsigned long en_reg,
 }
 
 /*
+ * Put PLLs in bypass to run off the oscillator. This used for subsystem
+ * that sit behind the bus and do not have a root clock mux like NOCC and RCPU.
+ */
+static void pll_bypass_init(unsigned long cfg_reg, unsigned long en_reg)
+{
+    /* The PLL configuration may only change while the PLL is powered down. */
+    pll_set_enable(en_reg, false);
+    mmio_write32(cfg_reg, mmio_read32(cfg_reg) | PLL_CFG_BYPASS);
+    pll_set_enable(en_reg, true);
+}
+
+/*
  * Bring up the PLL of a subsystem that sits behind the bus: release its bus
  * reset, program the PLL with the bus clock gated, and open the gate once the
  * PLL has locked. The gate stays closed if the PLL does not lock.
  */
 static int bus_pll_init(uint32_t cfg, uint32_t en, uint32_t bus_rstn, uint32_t bus_cg,
-                        const struct pll_dividers *div)
+                        const struct pll_dividers *div, bool bypass)
 {
     int rc;
 
     reset_release_bus(bus_rstn);
     clock_bus_set_cg_enable(bus_cg, false);
 
-    rc = pll_init(SOC_MMR_BASE + cfg, SOC_MMR_BASE + en, div);
-    if (rc) {
-        return rc;
+    if (bypass) {
+        pll_bypass_init(SOC_MMR_BASE + cfg, SOC_MMR_BASE + en);
+    } else {
+        rc = pll_init(SOC_MMR_BASE + cfg, SOC_MMR_BASE + en, div);
+        if (rc) {
+            return rc;
+        }
     }
 
     clock_bus_set_cg_enable(bus_cg, true);
@@ -214,35 +230,37 @@ static int bus_pll_init(uint32_t cfg, uint32_t en, uint32_t bus_rstn, uint32_t b
 }
 
 /* There is a PLL for each of the two DDR controllers. */
-int clock_lpddr_init(void)
+int clock_lpddr_init(bool bypass)
 {
     int rc;
 
     rc = bus_pll_init(MMR_SOC_PLL_LPDDR0_CFG, MMR_SOC_PLL_LPDDR0_EN,
-                      SOC_BUS_RSTN_DDRC0_CLK, SOC_BUS_CG_DDRC0, &lpddr_pll_dividers);
+                      SOC_BUS_RSTN_DDRC0_CLK, SOC_BUS_CG_DDRC0, &lpddr_pll_dividers,
+                      bypass);
     if (rc) {
         return rc;
     }
     return bus_pll_init(MMR_SOC_PLL_LPDDR1_CFG, MMR_SOC_PLL_LPDDR1_EN,
-                        SOC_BUS_RSTN_DDRC1_CLK, SOC_BUS_CG_DDRC1, &lpddr_pll_dividers);
+                        SOC_BUS_RSTN_DDRC1_CLK, SOC_BUS_CG_DDRC1, &lpddr_pll_dividers,
+                        bypass);
 }
 
-int clock_mm_init(void)
+int clock_mm_init(bool bypass)
 {
     return bus_pll_init(MMR_SOC_PLL_MM_CFG, MMR_SOC_PLL_MM_EN, SOC_BUS_RSTN_MM_CLK,
-                        SOC_BUS_CG_MM, &mm_pll_dividers);
+                        SOC_BUS_CG_MM, &mm_pll_dividers, bypass);
 }
 
-int clock_hsio_init(void)
+int clock_hsio_init(bool bypass)
 {
     return bus_pll_init(MMR_SOC_PLL_HSIO_CFG, MMR_SOC_PLL_HSIO_EN, SOC_BUS_RSTN_HSIO_CLK,
-                        SOC_BUS_CG_HSIO, &hsio_pll_dividers);
+                        SOC_BUS_CG_HSIO, &hsio_pll_dividers, bypass);
 }
 
-int clock_pcie_init(void)
+int clock_pcie_init(bool bypass)
 {
     return bus_pll_init(MMR_SOC_PLL_PCIE_CFG, MMR_SOC_PLL_PCIE_EN, SOC_BUS_RSTN_PCIE_CLK,
-                        SOC_BUS_CG_PCIE, &pcie_pll_dividers);
+                        SOC_BUS_CG_PCIE, &pcie_pll_dividers, bypass);
 }
 
 /*
@@ -295,7 +313,7 @@ int clock_nocc_init(void)
      * order to enable UART prints. Don't rely on this and re-release the reset
      */
     rc = bus_pll_init(MMR_SOC_PLL_NOCC_CFG, MMR_SOC_PLL_NOCC_EN, SOC_BUS_RSTN_NOCC_CLK,
-                      SOC_BUS_CG_NOCC, &nocc_pll_dividers);
+                      SOC_BUS_CG_NOCC, &nocc_pll_dividers, false);
     if (rc) {
         /*
          * If the PLL failed to lock, reenable the clock gate and let the NOCC

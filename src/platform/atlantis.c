@@ -236,24 +236,24 @@ void clock_init(void)
         return;
     }
 
-    int rc = clock_lpddr_init();
+    int rc = clock_lpddr_init(false);
     if (rc) {
         printf("Failure initializing the DDR clocks rc=%d\n", rc);
     }
     if (has_mm()) {
-        rc = clock_mm_init();
+        rc = clock_mm_init(false);
         if (rc) {
             printf("Failure initializing the MM clocks rc=%d\n", rc);
         }
     }
     if (has_hsio()) {
-        rc = clock_hsio_init();
+        rc = clock_hsio_init(false);
         if (rc) {
             printf("Failure initializing the HSIO clocks rc=%d\n", rc);
         }
     }
     if (has_pcie()) {
-        rc = clock_pcie_init();
+        rc = clock_pcie_init(false);
         if (rc) {
             printf("Failure initializing the PCIE clocks rc=%d\n", rc);
         }
