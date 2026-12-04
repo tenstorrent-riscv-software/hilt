@@ -22,8 +22,12 @@
 #define PLATFORM_FW_NOR_OFFSET 0x40000
 #define PLATFORM_FW_MAX_SIZE   0xc0000
 
-#define U_BOOT_ENV_OFFSET      0x20000
-#define U_BOOT_ENV_MAX_SIZE    0x20000
+/*
+ * The U-Boot environment is in the last 64 KiB of the 32 MiB NOR flash, so
+ * that the images can grow without moving it.
+ */
+#define U_BOOT_ENV_OFFSET      0x1ff0000
+#define U_BOOT_ENV_MAX_SIZE    0x10000
 
 #define ASCALON_FW_NOR_OFFSET  0x100000
 #define ASCALON_FW_MAX_SIZE    0x600000
