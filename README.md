@@ -124,12 +124,19 @@ BOOTROM=/path/to/bootrom.bin tests/target/run-qemu-boot.sh
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for information on how to contribute to this project.
 
-Commits must be signed off by their author, which CI checks. To check
-commits as they're made, install [prek](https://prek.j178.dev/) and enable
-the hooks:
+Commits must be signed off by their author, and C code must be formatted
+with clang-format, both of which CI checks. To check changes as they're
+committed, install [prek](https://prek.j178.dev/) and enable the hooks:
 
 ```sh
 prek install
+```
+
+Or run clang-format by hand, using the version given in
+`.pre-commit-config.yaml`:
+
+```sh
+git ls-files -z -- '*.c' '*.h' ':!lib/libfdt' | xargs -0 clang-format -i
 ```
 
 ## License
