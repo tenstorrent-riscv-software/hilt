@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Tenstorrent USA, Inc.
+BasedOnStyle: LLVM
+IndentWidth: 4
+UseTab: Never
+ColumnLimit: 90
+BreakBeforeBraces: Linux
+AllowShortFunctionsOnASingleLine: None
+AllowShortEnumsOnASingleLine: false
+AlignConsecutiveMacros: Consecutive
+AlignEscapedNewlines: Left
+Cpp11BracedListStyle: false
+BreakStringLiterals: false
+IncludeCategories:
+  - Regex: '^"'
+    Priority: 1
+  - Regex: '.*'
+    Priority: 2
+ForEachMacros:
+  - fdt_for_each_subnode
+  - fdt_for_each_property_offset
+SpaceBeforeParens: Custom
+SpaceBeforeParensOptions:
+  AfterForeachMacros: false
+ReflowComments: Never
