@@ -37,6 +37,7 @@ python = find_program('python3')
 bin2hex = files('tools/bin2hex.py')
 mksimg= files('tools/mksimg.py')
 mknor = files('tools/mknor.py')
+mksd = files('tools/mksd.py')
 
 # Vendored libfdt is not built from lib/libfdt/meson.build. The headers are
 # system includes so that warnings in them do not fail hilt's werror build.
@@ -378,5 +379,15 @@ else
     link_with: block_lib,
   )
 
-  test('gpt', test_gpt)
+  # Generate an SD card image from the packing tool and test against the
+  # partition table parser
+  golden_sd = custom_target(
+    'golden-sd.img',
+    input: [mksd, golden_simg],
+    output: 'golden-sd.img',
+    command: [python, '@INPUT0@', '-o', '@OUTPUT@', '@INPUT1@'],
+    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
+  )
+
+  test('gpt', test_gpt, args: [golden_sd, golden_simg])
 endif

@@ -4,6 +4,9 @@
  *
  * Host-side unit tests for the GPT parser.
  *
+ * Usage: test_gpt <sd.img> <hilt.simg>
+ *   sd.img     an SD card image from tools/mksd.py with hilt.simg in it
+ *
  */
 
 #include <errno.h>
@@ -14,6 +17,7 @@
 #include "block/block.h"
 #include "block/gpt.h"
 #include <crc32.h>
+#include <platform/layout.h>
 
 static int failures;
 
@@ -556,8 +560,112 @@ static void test_gpt_device(void)
     CHECK(gpt_open(&gpt, &dev) == -ENOTSUP);
 }
 
-int main(void)
+static uint8_t *read_file(const char *path, size_t *size)
 {
+    FILE *f = fopen(path, "rb");
+    uint8_t *data;
+    long len;
+
+    if (!f) {
+        perror(path);
+        exit(EXIT_FAILURE);
+    }
+    fseek(f, 0, SEEK_END);
+    len = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    data = malloc((size_t)len);
+    if (!data || fread(data, 1, (size_t)len, f) != (size_t)len) {
+        fprintf(stderr, "%s: read failed\n", path);
+        exit(EXIT_FAILURE);
+    }
+    fclose(f);
+    *size = (size_t)len;
+    return data;
+}
+
+static uint64_t size_in_blocks(uint64_t bytes)
+{
+    return (bytes + BLOCK_SIZE - 1) / BLOCK_SIZE;
+}
+
+/* An SD card image from tools/mksd.py has the layout the firmware looks for. */
+static void test_gpt_mksd(const char *sd_path, const char *simg_path)
+{
+    struct ram_disk sd = { .fail_lba = UINT64_MAX };
+    struct gpt_partition part, hilt;
+    size_t sd_size, simg_size;
+    uint64_t end;
+    uint8_t *simg, *loaded;
+    uint8_t bounce[BLOCK_SIZE];
+    struct block_dev sd_dev;
+    struct gpt gpt;
+
+    sd.data = read_file(sd_path, &sd_size);
+    sd.blocks = sd_size / BLOCK_SIZE;
+    simg = read_file(simg_path, &simg_size);
+    sd_dev = (struct block_dev){
+        .ctx = &sd,
+        .block_size = BLOCK_SIZE,
+        .blocks = sd.blocks,
+        .bounce = bounce,
+        .read = ram_read,
+    };
+
+    CHECK(sd_size % BLOCK_SIZE == 0);
+    CHECK(gpt_open(&gpt, &sd_dev) == 0);
+    CHECK(!gpt.backup);
+
+    /* The HILT boot stage is in the first partition, for the mask ROM. */
+    CHECK(gpt_first_partition(&gpt, &hilt) == 0);
+    CHECK(hilt.blocks == size_in_blocks(HILT_BOOT_MAX_SIZE));
+    CHECK(gpt_find_partition(&gpt, HILT_BOOT_SD_PARTITION, &part) == 0);
+    check_partition(&part, 0, hilt.first_lba, hilt.blocks);
+
+    CHECK(simg_size <= hilt.blocks * BLOCK_SIZE);
+    loaded = malloc(simg_size);
+    CHECK(loaded != NULL);
+    CHECK(block_read(&sd_dev, hilt.first_lba * BLOCK_SIZE, loaded, simg_size) == 0);
+    CHECK(memcmp(loaded, simg, simg_size) == 0);
+
+    /* Then the U-Boot environment, ahead of the FITs. */
+    CHECK(gpt_find_partition(&gpt, U_BOOT_ENV_SD_PARTITION, &part) == 0);
+    CHECK(part.index == 1);
+    CHECK(part.blocks == size_in_blocks(U_BOOT_ENV_MAX_SIZE));
+    CHECK(part.first_lba >= hilt.first_lba + hilt.blocks);
+    end = part.first_lba + part.blocks;
+
+    CHECK(gpt_find_partition(&gpt, PLATFORM_FW_SD_PARTITION, &part) == 0);
+    CHECK(part.index == 2);
+    CHECK(part.blocks == size_in_blocks(PLATFORM_FW_MAX_SIZE));
+    CHECK(part.first_lba >= end);
+    end = part.first_lba + part.blocks;
+
+    CHECK(gpt_find_partition(&gpt, ASCALON_FW_SD_PARTITION, &part) == 0);
+    CHECK(part.index == 3);
+    CHECK(part.blocks == size_in_blocks(ASCALON_FW_MAX_SIZE));
+    CHECK(part.first_lba >= end);
+
+    CHECK(gpt_partition(&gpt, 4, &part) == -ENOENT);
+
+    /* The backup table is good too, and says the same. */
+    memset(sd.data + BLOCK_SIZE, 0, BLOCK_SIZE);
+    CHECK(gpt_open(&gpt, &sd_dev) == 0);
+    CHECK(gpt.backup);
+    CHECK(gpt_find_partition(&gpt, HILT_BOOT_SD_PARTITION, &part) == 0);
+    check_partition(&part, 0, hilt.first_lba, hilt.blocks);
+
+    free(loaded);
+    free(simg);
+    free(sd.data);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 3) {
+        fprintf(stderr, "usage: %s <sd.img> <hilt.simg>\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
     test_gpt_lookup();
     test_gpt_first();
     test_gpt_names();
@@ -566,6 +674,7 @@ int main(void)
     test_gpt_rejects();
     test_gpt_bad_partitions();
     test_gpt_device();
+    test_gpt_mksd(argv[1], argv[2]);
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);
