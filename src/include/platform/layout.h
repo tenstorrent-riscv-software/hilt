@@ -28,4 +28,15 @@
 #define ASCALON_FW_NOR_OFFSET  0x100000
 #define ASCALON_FW_MAX_SIZE    0x600000
 
+/*
+ * An SD card has a GPT, with these partitions in this order. The mask ROM does
+ * not go by the name: it loads the HILT boot stage from the first partition.
+ * The U-Boot environment is before the FITs, so that their partitions can grow
+ * without moving it. The partitions are made MAX_SIZE long.
+ */
+#define HILT_BOOT_SD_PARTITION   "hilt-boot"
+#define U_BOOT_ENV_SD_PARTITION  "u-boot-env"
+#define PLATFORM_FW_SD_PARTITION "platform-fw"
+#define ASCALON_FW_SD_PARTITION  "ascalon-fw"
+
 #endif /* __LAYOUT_H__ */

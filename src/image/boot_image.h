@@ -26,7 +26,13 @@ struct boot_image {
     uintptr_t load_addr;         /* address the SIMG or the FIT's FDT is loaded to */
     size_t max_size;             /* limit on the whole SIMG or FIT */
     size_t fdt_max_size;         /* FIT only: room at load_addr for the FIT's FDT */
-    uint32_t nor_offset;         /* byte offset of the SIMG in NOR flash */
+    uint32_t nor_offset;         /* byte offset of the SIMG or FIT in NOR flash */
+    /*
+     * Name of the GPT partition on an SD card that holds the SIMG or FIT. NULL
+     * for the first partition in use whatever its name, as the mask ROM has
+     * it.
+     */
+    const char *sd_partition;
 };
 
 /* Get the entry point for a boot image */
@@ -38,7 +44,7 @@ static inline uintptr_t boot_image_entry(const struct boot_image *image)
 /*
  * Fn ptr to read an image from the boot medium
  * @param ctx pointer to pass to the read function
- * @param offset byte offset into the boot medium
+ * @param offset byte offset from the start of the image on the boot medium
  * @param buf to read image into
  * @param length of read
  * */

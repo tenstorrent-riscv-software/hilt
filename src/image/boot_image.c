@@ -13,7 +13,6 @@
 int load_simg(const struct boot_image *image, boot_image_read_fn read,
                           void *ctx, uint32_t *entry)
 {
-    uint32_t offset = image->nor_offset;
     uint8_t *dest = (uint8_t *)image->load_addr;
     struct simg_header *hdr = (struct simg_header *)dest;
     enum simg_status st;
@@ -24,7 +23,7 @@ int load_simg(const struct boot_image *image, boot_image_read_fn read,
         return -EINVAL;
     }
 
-    rc = read(ctx, offset, hdr, SIMG_HEADER_SIZE);
+    rc = read(ctx, 0, hdr, SIMG_HEADER_SIZE);
     if (rc) {
         printf("%s: header read failed: %d\n", image->name, rc);
         return rc;
@@ -49,7 +48,7 @@ int load_simg(const struct boot_image *image, boot_image_read_fn read,
         return -ENOSPC;
     }
 
-    rc = read(ctx, offset + SIMG_HEADER_SIZE, dest + SIMG_HEADER_SIZE, (size_t)rest);
+    rc = read(ctx, SIMG_HEADER_SIZE, dest + SIMG_HEADER_SIZE, (size_t)rest);
     if (rc) {
         printf("%s: payload read failed: %d\n", image->name, rc);
         return rc;
@@ -107,8 +106,7 @@ static int load_fit_image(const struct boot_image *image, const char *prop,
 
     /* fit_open() bounded data_offset + data_size by max_size, so no overflow. */
     dest = (void *)(uintptr_t)img->load;
-    rc = read(ctx, image->nor_offset + (uint32_t)img->data_offset, dest,
-              img->data_size);
+    rc = read(ctx, (uint32_t)img->data_offset, dest, img->data_size);
     if (rc) {
         printf("%s: %s: read failed: %d\n", image->name, img->name, rc);
         return rc;
@@ -138,13 +136,13 @@ static int load_fit(const struct boot_image *image, boot_image_read_fn read,
     int cfg;
     int rc;
 
-    /* The NOR slot and the fdt buffer must be able to hold the fdt */
+    /* The slot and the fdt buffer must be able to hold the fdt */
     if (image->max_size < hdr_size || image->fdt_max_size < hdr_size) {
         return -EINVAL;
     }
 
     /* The FDT header says how large the FDT is. */
-    rc = read(ctx, image->nor_offset, fdt, hdr_size);
+    rc = read(ctx, 0, fdt, hdr_size);
     if (rc) {
         printf("%s: header read failed: %d\n", image->name, rc);
         return rc;
@@ -164,7 +162,7 @@ static int load_fit(const struct boot_image *image, boot_image_read_fn read,
         return -ENOSPC;
     }
 
-    rc = read(ctx, image->nor_offset + hdr_size, fdt + hdr_size, fdt_size - hdr_size);
+    rc = read(ctx, hdr_size, fdt + hdr_size, fdt_size - hdr_size);
     if (rc) {
         printf("%s: FDT read failed: %d\n", image->name, rc);
         return rc;
