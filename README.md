@@ -124,6 +124,14 @@ BOOTROM=/path/to/bootrom.bin tests/target/run-qemu-boot.sh
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for information on how to contribute to this project.
 
+Commits must be signed off by their author, which CI checks. To check
+commits as they're made, install [prek](https://prek.j178.dev/) and enable
+the hooks:
+
+```sh
+prek install
+```
+
 ## License
 
 This project is licensed under the terms described in:
