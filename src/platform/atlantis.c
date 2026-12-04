@@ -231,6 +231,11 @@ void clock_init(void)
         if (mode == SOC_RCPU_BOOT_MODE_SEL_NOR) {
             clock_lsio_set_cg_enable(SOC_LSIO_BLK_CG_QSPI, true);
             reset_release_lsio(SOC_LSIO_BLK_RST_QSPI);
+        } else if (mode == SOC_RCPU_BOOT_MODE_SEL_SD) {
+            /* Enable the HSIO in bypass to access the SD card. */
+            clock_hsio_init(true);
+            clock_hsio_set_cg_enable(HSIO_BLK_CG_SDIO0, true);
+            reset_release_hsio(HSIO_BLK_RST_SDIO0);
         }
         return;
     }
