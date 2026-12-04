@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Tenstorrent USA, Inc.
 
 default_install_hook_types:
+  - pre-commit
   - commit-msg
 
 repos:
@@ -12,3 +13,9 @@ repos:
         language: system
         entry: python3 .ci/check_signoff.py
         stages: [commit-msg]
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: "v23.1.5"
+    hooks:
+      - id: clang-format
+        files: \.(h|c)$
+        exclude: ^lib/libfdt/
