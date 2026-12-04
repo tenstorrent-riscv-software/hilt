@@ -6,8 +6,8 @@
 #ifndef __CLOCK_H__
 #define __CLOCK_H__
 
-#include <types.h>
 #include <csr.h>
+#include <types.h>
 
 static inline uint64_t get_clock(void)
 {

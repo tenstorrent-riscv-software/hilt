@@ -3,11 +3,11 @@
  * SPDX-FileCopyrightText: 2025-2026 Tenstorrent USA, Inc.
  */
 
-#include <types.h>
-#include <errno.h>
-#include <timer.h>
 #include <drivers/dwc_ssi.h>
 #include <drivers/spi_nor.h>
+#include <errno.h>
+#include <timer.h>
+#include <types.h>
 
 #define SPI_NOR_OP_RDID    0x9fu /* read JEDEC id */
 #define SPI_NOR_OP_RDSR    0x05u /* read status register */
@@ -90,6 +90,6 @@ int spi_nor_read(const struct spi_nor *nor, uint32_t off, void *buf, size_t len)
         return 0;
     }
 
-    return nor_cmd(nor, nor_opcode(nor, SPI_NOR_OP_READ, SPI_NOR_OP_READ_4B),
-                   off, nor_addr_bytes(nor), buf, len);
+    return nor_cmd(nor, nor_opcode(nor, SPI_NOR_OP_READ, SPI_NOR_OP_READ_4B), off,
+                   nor_addr_bytes(nor), buf, len);
 }

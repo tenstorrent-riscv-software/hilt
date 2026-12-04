@@ -6,12 +6,12 @@
 #ifndef __BOOT_IMAGE_H__
 #define __BOOT_IMAGE_H__
 
-#include <types.h>
 #include "image/simg.h"
+#include <types.h>
 
 struct boot_image_simg {
     enum simg_payload_type type; /* expected SIMG payload type */
-    enum simg_domain domain;      /* The domain this image should be loaded from */
+    enum simg_domain domain;     /* The domain this image should be loaded from */
     bool exec;                   /* jump to this image once all are loaded */
 };
 

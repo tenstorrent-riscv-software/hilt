@@ -114,7 +114,8 @@ enum fit_status fit_lookup_config(const struct fit *fit, int *cfg)
     return FIT_OK;
 }
 
-static enum fit_status decode_image(const struct fit *fit, int node, struct fit_image *img)
+static enum fit_status decode_image(const struct fit *fit, int node,
+                                    struct fit_image *img)
 {
     const void *fdt = fit->fdt;
     enum fit_status status;
@@ -180,7 +181,7 @@ static enum fit_status decode_image(const struct fit *fit, int node, struct fit_
 }
 
 enum fit_status fit_open_image(const struct fit *fit, int cfg, const char *prop,
-                                 unsigned int index, struct fit_image *img)
+                               unsigned int index, struct fit_image *img)
 {
     int len;
     const char *name = fdt_stringlist_get(fit->fdt, cfg, prop, (int)index, &len);
@@ -198,7 +199,7 @@ enum fit_status fit_open_image(const struct fit *fit, int cfg, const char *prop,
 }
 
 enum fit_status fit_image_verify_crc(const struct fit *fit, const struct fit_image *img,
-                                      const void *data)
+                                     const void *data)
 {
     const void *fdt = fit->fdt;
     int node;

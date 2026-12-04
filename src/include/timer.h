@@ -6,9 +6,9 @@
 #ifndef __TIMER_H__
 #define __TIMER_H__
 
-#include <types.h>
-#include <cpu.h>
 #include <clock.h>
+#include <cpu.h>
+#include <types.h>
 
 static inline void delay(uint64_t ticks)
 {

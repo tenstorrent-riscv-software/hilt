@@ -3,12 +3,12 @@
  * SPDX-FileCopyrightText: 2025-2026 Tenstorrent USA, Inc.
  */
 
-#include <types.h>
-#include <errno.h>
 #include <cpu.h>
+#include <drivers/dwc_ssi.h>
+#include <errno.h>
 #include <mmio.h>
 #include <timer.h>
-#include <drivers/dwc_ssi.h>
+#include <types.h>
 
 #define SSI_CTRLR0     0x00u /* control register 0 */
 #define SSI_CTRLR1     0x04u /* control register 1: frames to receive */
@@ -28,9 +28,9 @@
 #define SSI_SPI_CTRLR0 0xf4u /* SPI control register 0 */
 
 #define SSI_CTRLR0_DFS(bits)    ((uint32_t)((bits) - 1) << 0) /* frame size */
-#define SSI_CTRLR0_FRF_SPI      (0U << 6)  /* Motorola SPI */
-#define SSI_CTRLR0_SCPH         (1U << 8)  /* clock phase */
-#define SSI_CTRLR0_SCPOL        (1U << 9)  /* clock polarity */
+#define SSI_CTRLR0_FRF_SPI      (0U << 6)                     /* Motorola SPI */
+#define SSI_CTRLR0_SCPH         (1U << 8)                     /* clock phase */
+#define SSI_CTRLR0_SCPOL        (1U << 9)                     /* clock polarity */
 #define SSI_CTRLR0_TMOD_TX_RX   (0U << 10)
 #define SSI_CTRLR0_TMOD_TX_ONLY (1U << 10)
 #define SSI_CTRLR0_TMOD_RX_ONLY (2U << 10)
@@ -39,18 +39,18 @@
 #define SSI_CTRLR0_SPI_FRF_STD  (0U << 22) /* single lane */
 #define SSI_CTRLR0_SSI_IS_MST   (1U << 31)
 
-#define SSI_CTRLR1_NDF(frames)  ((uint32_t)((frames) - 1))
+#define SSI_CTRLR1_NDF(frames) ((uint32_t)((frames) - 1))
 
-#define SSI_SSIENR_EN           (1U << 0)
+#define SSI_SSIENR_EN (1U << 0)
 
-#define SSI_SER_SS0             (1U << 0)
+#define SSI_SER_SS0 (1U << 0)
 
-#define SSI_BAUDR_MIN           2U
-#define SSI_BAUDR_MAX           65534U
+#define SSI_BAUDR_MIN 2U
+#define SSI_BAUDR_MAX 65534U
 
-#define SSI_TXFTLR_TFT(n)       ((uint32_t)(n))       /* empty threshold */
-#define SSI_TXFTLR_TXFTHR(n)    ((uint32_t)(n) << 16) /* transfer start level */
-#define SSI_RXFTLR_RFT(n)       ((uint32_t)(n))
+#define SSI_TXFTLR_TFT(n)    ((uint32_t)(n))       /* empty threshold */
+#define SSI_TXFTLR_TXFTHR(n) ((uint32_t)(n) << 16) /* transfer start level */
+#define SSI_RXFTLR_RFT(n)    ((uint32_t)(n))
 
 #define SSI_SR_BUSY (1U << 0)
 #define SSI_SR_TFNF (1U << 1) /* TX FIFO not full */
@@ -107,13 +107,13 @@ static int ssi_disable(const struct dwc_ssi *ssi)
  * Program a transfer and enable the controller. The controller must be
  * disabled prior to calling.
  */
-static void ssi_program(const struct dwc_ssi *ssi, uint32_t ctrlr0,
-                        unsigned int frames, uint32_t spi_ctrlr0,
-                        uint32_t txftlr)
+static void ssi_program(const struct dwc_ssi *ssi, uint32_t ctrlr0, unsigned int frames,
+                        uint32_t spi_ctrlr0, uint32_t txftlr)
 {
     /* Mode 0, slave select held low across frames (SSTE clear). */
-    ssi_write(ssi, SSI_CTRLR0, ctrlr0 | SSI_CTRLR0_SSI_IS_MST |
-                                   SSI_CTRLR0_FRF_SPI | SSI_CTRLR0_SPI_FRF_STD);
+    ssi_write(ssi, SSI_CTRLR0,
+              ctrlr0 | SSI_CTRLR0_SSI_IS_MST | SSI_CTRLR0_FRF_SPI |
+                  SSI_CTRLR0_SPI_FRF_STD);
     ssi_write(ssi, SSI_CTRLR1, SSI_CTRLR1_NDF(frames));
     ssi_write(ssi, SSI_SPI_CTRLR0, spi_ctrlr0);
     ssi_write(ssi, SSI_TXFTLR, txftlr);
@@ -139,8 +139,7 @@ static int ssi_rx_chunk(const struct dwc_ssi *ssi, const struct dwc_ssi_cmd *cmd
         return rc;
     }
 
-    ssi_program(ssi, SSI_CTRLR0_TMOD_RX_ONLY | SSI_CTRLR0_DFS(8 * frame_bytes),
-                frames,
+    ssi_program(ssi, SSI_CTRLR0_TMOD_RX_ONLY | SSI_CTRLR0_DFS(8 * frame_bytes), frames,
                 SSI_SPI_CTRLR0_TRANS_TYPE_STD | SSI_SPI_CTRLR0_INST_L_8 |
                     SSI_SPI_CTRLR0_ADDR_L(8 * cmd->addr_bytes) |
                     SSI_SPI_CTRLR0_WAIT_CYCLES(0),

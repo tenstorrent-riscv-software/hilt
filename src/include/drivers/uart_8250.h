@@ -13,14 +13,14 @@
 #define UART_REG_STRIDE 4u
 #define UART_REG(n)     ((n) * UART_REG_STRIDE)
 
-#define UART_THR    UART_REG(0) /* transmitter holding register */
-#define UART_IER    UART_REG(1) /* interrupt enable register */
-#define UART_FCR    UART_REG(2) /* FIFO control register */
-#define UART_LCR    UART_REG(3) /* line control register */
-#define UART_MCR    UART_REG(4) /* modem control register */
-#define UART_LSR    UART_REG(5) /* line status register */
-#define UART_BRDL   UART_REG(0) /* baud rate divisor (low), when LCR.DLAB=1 */
-#define UART_BRDH   UART_REG(1) /* baud rate divisor (high), when LCR.DLAB=1 */
+#define UART_THR  UART_REG(0) /* transmitter holding register */
+#define UART_IER  UART_REG(1) /* interrupt enable register */
+#define UART_FCR  UART_REG(2) /* FIFO control register */
+#define UART_LCR  UART_REG(3) /* line control register */
+#define UART_MCR  UART_REG(4) /* modem control register */
+#define UART_LSR  UART_REG(5) /* line status register */
+#define UART_BRDL UART_REG(0) /* baud rate divisor (low), when LCR.DLAB=1 */
+#define UART_BRDH UART_REG(1) /* baud rate divisor (high), when LCR.DLAB=1 */
 
 #define UART_FCR_FE     (1U << 0) /* FIFO Enable */
 #define UART_FCR_RFR    (1U << 1) /* RCVR FIFO Reset */

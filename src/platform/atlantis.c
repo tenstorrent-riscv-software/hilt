@@ -3,23 +3,24 @@
  * SPDX-FileCopyrightText: 2025-2026 Tenstorrent USA, Inc.
  */
 
-#include <platform/atlantis.h>
+#include <console.h>
+#include <drivers/dwc_ssi.h>
+#include <drivers/sd_card.h>
+#include <drivers/sdhci.h>
+#include <drivers/spi_nor.h>
+#include <drivers/uart_dw_16550.h>
 #include <errno.h>
+#include <image/boot_image.h>
+#include <image/simg.h>
 #include <mmio.h>
+#include <platform/atlantis.h>
+#include <platform/layout.h>
+#include <platform/settings_table.h>
 #include <stdio.h>
 #include <string.h>
 #include <timer.h>
-#include <drivers/uart_dw_16550.h>
-#include <drivers/dwc_ssi.h>
-#include <drivers/spi_nor.h>
-#include <drivers/sdhci.h>
-#include <drivers/sd_card.h>
-#include <console.h>
-#include <image/boot_image.h>
-#include <image/simg.h>
-#include <platform/layout.h>
-#include <platform/settings_table.h>
 
+/* clang-format off */
 #define MMR_SOC_PLL_RCPU_CFG             0x000
 #define MMR_SOC_PLL_NOCC_CFG             0x004
 #define MMR_SOC_NOCC_CLK_CFG             0x008
@@ -214,8 +215,9 @@
 #define MMR_SOC_DFD_TOP_PCIE_IOMMU_OCC   0x40C
 #define MMR_SOC_DFD_TOP_MM_IOMMU_OCC     0x410
 #define MMR_SOC_DFD_TOP_HSIO_IOMMU_OCC   0x414
+/* clang-format on */
 
-#define SOC_MMR_BASE    0x40000000
+#define SOC_MMR_BASE 0x40000000
 
 #define CLOCK_GATE_DELAY_US 1000
 
@@ -324,7 +326,7 @@ const struct boot_image *platform_atlantis_boot_images(size_t *count)
 #endif
 
 #ifndef OSC_CLOCK_FREQUENCY
-#define OSC_CLOCK_FREQUENCY          (24 * 1000000) /* Default to 24MHz */
+#define OSC_CLOCK_FREQUENCY (24 * 1000000) /* Default to 24MHz */
 #endif
 
 /* Default to 9600 for now, will override based on efuse value */
@@ -337,12 +339,14 @@ const struct boot_image *platform_atlantis_boot_images(size_t *count)
  * hilt should read this table to determine settings to use and not depend on
  * compile time options. This table may be changed after building.
  */
+/* clang-format off */
 static const volatile struct settings_table_init boot_settings
     __attribute__((section(".boot_settings"), used)) = {
     .platform  = PLATFORM_TYPE,
     .baud      = CONSOLE_BAUD,
     .frequency = OSC_CLOCK_FREQUENCY,
 };
+/* clang-format on */
 
 uintptr_t platform_atlantis_boot_settings(void)
 {
@@ -405,13 +409,12 @@ static uint64_t sdio_clock_frequency(void)
 #define QSPI_FIFO_DEPTH  256
 
 /* Default speed mode, which every SD card supports. */
-#define SD_MAX_CLK_HZ    25000000U
+#define SD_MAX_CLK_HZ 25000000U
 
 static uint32_t get_boot_mode(void)
 {
     uint32_t reg = soc_mmr_read(MMR_SOC_RCPU_BOOT_MODE);
-    return (reg & SOC_RCPU_BOOT_MODE_BOOT_SEL_MASK) >>
-           SOC_RCPU_BOOT_MODE_BOOT_SEL_SHIFT;
+    return (reg & SOC_RCPU_BOOT_MODE_BOOT_SEL_MASK) >> SOC_RCPU_BOOT_MODE_BOOT_SEL_SHIFT;
 }
 
 static uint32_t get_boot_cause(void)
@@ -488,8 +491,8 @@ static int nor_init(struct dwc_ssi *ssi, struct spi_nor *nor)
 {
     int rc;
 
-    rc = dwc_ssi_init(ssi, QSPI0_BASE, qspi_clock_frequency(),
-                          QSPI_MAX_SCLK_HZ, QSPI_FIFO_DEPTH);
+    rc = dwc_ssi_init(ssi, QSPI0_BASE, qspi_clock_frequency(), QSPI_MAX_SCLK_HZ,
+                      QSPI_FIFO_DEPTH);
     if (rc) {
         return rc;
     }
@@ -609,8 +612,8 @@ static int sd_init(struct sdhci *host, struct sd_card *card)
         sdhci_shutdown(host);
         return rc;
     }
-    printf("Initialized %u MB SD card, %u Hz clock\n",
-           (unsigned int)(card->blocks >> 11), (unsigned int)host->clk_hz);
+    printf("Initialized %u MB SD card, %u Hz clock\n", (unsigned int)(card->blocks >> 11),
+           (unsigned int)host->clk_hz);
     return 0;
 }
 
@@ -643,8 +646,7 @@ static int load_image_sd(const struct boot_image *image, uint32_t *entry)
 extern char __avail_sram_start[] __attribute__((weak));
 extern char __avail_sram_end[] __attribute__((weak));
 
-int platform_atlantis_load_boot_image(const struct boot_image *image,
-                                      uint32_t *entry)
+int platform_atlantis_load_boot_image(const struct boot_image *image, uint32_t *entry)
 {
     int rc;
     if (!image || !entry) {
@@ -664,8 +666,7 @@ int platform_atlantis_load_boot_image(const struct boot_image *image,
         break;
     }
 
-    if (*entry < (uintptr_t)__avail_sram_start ||
-        *entry >= (uintptr_t)__avail_sram_end) {
+    if (*entry < (uintptr_t)__avail_sram_start || *entry >= (uintptr_t)__avail_sram_end) {
         /* Zero out the entry if it is not from within available rcpu sram */
         *entry = 0;
     }

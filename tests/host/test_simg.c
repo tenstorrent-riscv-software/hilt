@@ -19,12 +19,12 @@
 
 static int failures;
 
-#define CHECK(cond)                                                       \
-    do {                                                                  \
-        if (!(cond)) {                                                    \
-            failures++;                                                   \
+#define CHECK(cond)                                                         \
+    do {                                                                    \
+        if (!(cond)) {                                                      \
+            failures++;                                                     \
             fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-        }                                                                 \
+        }                                                                   \
     } while (0)
 
 static struct simg_header valid_header(void)
@@ -243,8 +243,7 @@ static void test_golden_file(const char *path)
     enum simg_status status = simg_validate_header(&hdr);
     if (status != SIMG_OK) {
         failures++;
-        fprintf(stderr, "FAIL: golden image invalid: %s\n",
-                simg_status_str(status));
+        fprintf(stderr, "FAIL: golden image invalid: %s\n", simg_status_str(status));
         fclose(f);
         return;
     }
@@ -263,8 +262,7 @@ static void test_golden_file(const char *path)
         status = simg_verify_payload_crc(&hdr, payload, (size_t)hdr.payload_length);
         if (status != SIMG_OK) {
             failures++;
-            fprintf(stderr, "FAIL: golden payload CRC: %s\n",
-                    simg_status_str(status));
+            fprintf(stderr, "FAIL: golden payload CRC: %s\n", simg_status_str(status));
         }
         free(payload);
     }

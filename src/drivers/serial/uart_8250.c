@@ -5,11 +5,11 @@
  * Generic 8250/16550 UART: polled transmit and basic line setup.
  */
 
-#include <types.h>
+#include <drivers/uart_8250.h>
 #include <errno.h>
 #include <mmio.h>
 #include <timer.h>
-#include <drivers/uart_8250.h>
+#include <types.h>
 
 static int uart_wait_lsr(unsigned long base, uint8_t mask)
 {
@@ -53,6 +53,7 @@ void uart_8250_init(unsigned long base, uint16_t divisor)
     mmio_write8(base + UART_BRDH, (divisor >> 8) & 0xFF);
     mmio_write8(base + UART_LCR, lcr);
 
-    mmio_write8(base + UART_FCR, UART_FCR_FE | UART_FCR_RFR | UART_FCR_XFR | UART_FCR_FTL_14);
+    mmio_write8(base + UART_FCR,
+                UART_FCR_FE | UART_FCR_RFR | UART_FCR_XFR | UART_FCR_FTL_14);
     mmio_write8(base + UART_MCR, UART_MCR_AFCE);
 }

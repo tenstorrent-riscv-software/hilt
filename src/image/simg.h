@@ -31,10 +31,12 @@ enum simg_domain {
     SIMG_DOMAIN_USER,
 };
 
+/* clang-format off */
 enum simg_payload_type {
     SIMG_PAYLOAD_HILT_BOOT = 1,    /* ZSBL domain: the HILT boot stage (FSBL) */
     SIMG_PAYLOAD_PLATFORM_FW = 2,  /* FSBL domain: platform firmware FIT (runtime stage, ...) */
 };
+/* clang-format on */
 
 enum simg_status {
     SIMG_OK = 0,
@@ -54,27 +56,27 @@ enum simg_status {
 };
 
 struct simg_header {
-    uint32_t magic;             /* 0x00 */
-    uint8_t domain[4];          /* 0x04 "ZSBL"/"FSBL"/"USER" */
-    uint16_t format_version;    /* 0x08 */
-    uint16_t header_length;     /* 0x0A */
-    uint32_t flags;             /* 0x0C */
-    uint16_t auth_key_slot;     /* 0x10 */
-    uint16_t public_key_length; /* 0x12 */
-    uint16_t reserved_a;        /* 0x14 */
-    uint8_t payload_type;       /* 0x16 */
-    uint8_t reserved0[9];       /* 0x17 */
-    uint64_t revocation_bitmap; /* 0x20 */
-    uint32_t security_version;  /* 0x28 */
-    uint32_t reserved1;         /* 0x2C */
-    uint64_t payload_length;    /* 0x30 */
+    uint32_t magic;                       /* 0x00 */
+    uint8_t domain[4];                    /* 0x04 "ZSBL"/"FSBL"/"USER" */
+    uint16_t format_version;              /* 0x08 */
+    uint16_t header_length;               /* 0x0A */
+    uint32_t flags;                       /* 0x0C */
+    uint16_t auth_key_slot;               /* 0x10 */
+    uint16_t public_key_length;           /* 0x12 */
+    uint16_t reserved_a;                  /* 0x14 */
+    uint8_t payload_type;                 /* 0x16 */
+    uint8_t reserved0[9];                 /* 0x17 */
+    uint64_t revocation_bitmap;           /* 0x20 */
+    uint32_t security_version;            /* 0x28 */
+    uint32_t reserved1;                   /* 0x2C */
+    uint64_t payload_length;              /* 0x30 */
     uint8_t payload_hash[SIMG_HASH_SIZE]; /* 0x38 */
-    uint32_t header_crc;        /* 0x58 CRC-32 with this field zeroed */
-    uint8_t config[8];          /* 0x5C must be zero */
-    uint32_t payload_crc;       /* 0x64 CRC-32 of the payload */
-    uint8_t reserved2[8];       /* 0x68 must be zero */
-    uint8_t public_key[SIMG_KEY_SIZE]; /* 0x70 RSA-3072 modulus, big-endian */
-    char app_name[16];          /* 0x1F0 */
+    uint32_t header_crc;                  /* 0x58 CRC-32 with this field zeroed */
+    uint8_t config[8];                    /* 0x5C must be zero */
+    uint32_t payload_crc;                 /* 0x64 CRC-32 of the payload */
+    uint8_t reserved2[8];                 /* 0x68 must be zero */
+    uint8_t public_key[SIMG_KEY_SIZE];    /* 0x70 RSA-3072 modulus, big-endian */
+    char app_name[16];                    /* 0x1F0 */
 } __attribute__((packed, aligned(4)));
 
 static_assert(sizeof(struct simg_header) == SIMG_HEADER_SIZE);

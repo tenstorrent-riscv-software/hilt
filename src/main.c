@@ -3,11 +3,11 @@
  * SPDX-FileCopyrightText: 2025-2026 Tenstorrent USA, Inc.
  */
 
-#include <stdio.h>
 #include <cpu.h>
 #include <csr.h>
 #include <image/boot_image.h>
 #include <platform/atlantis.h>
+#include <stdio.h>
 
 extern const char g_build_banner[];
 
@@ -27,17 +27,15 @@ int main(void)
         target = "bootrom";
     }
     printf("%s", g_build_banner);
-    printf("HILT %s: boot mode %s, boot cause %s, platform %s\n",
-            target, platform_atlantis_boot_mode_name(),
-            platform_atlantis_boot_cause_name(),
-            platform_atlantis_platform_name());
+    printf("HILT %s: boot mode %s, boot cause %s, platform %s\n", target,
+           platform_atlantis_boot_mode_name(), platform_atlantis_boot_cause_name(),
+           platform_atlantis_platform_name());
 
     images = platform_atlantis_boot_images(&count);
     for (size_t i = 0; i < count; i++) {
         uint32_t e = 0;
-        printf("HILT: image %s: load 0x%08x, offset 0x%x\n",
-               images[i].name, (unsigned)images[i].load_addr,
-               (unsigned)images[i].nor_offset);
+        printf("HILT: image %s: load 0x%08x, offset 0x%x\n", images[i].name,
+               (unsigned)images[i].load_addr, (unsigned)images[i].nor_offset);
         rc = platform_atlantis_load_boot_image(&images[i], &e);
         if (rc) {
             printf("failed to load %s rc=%d\n", images[i].name, rc);

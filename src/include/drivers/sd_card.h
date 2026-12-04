@@ -14,9 +14,9 @@ struct sdhci;
 
 struct sd_card {
     struct sdhci *host;
-    uint32_t rca;        /* relative card address, in bits 31:16 */
-    bool high_capacity;  /* SDHC or SDXC: addressed in blocks, not bytes */
-    uint64_t blocks;     /* capacity in SD_BLOCK_SIZE blocks */
+    uint32_t rca;       /* relative card address, in bits 31:16 */
+    bool high_capacity; /* SDHC or SDXC: addressed in blocks, not bytes */
+    uint64_t blocks;    /* capacity in SD_BLOCK_SIZE blocks */
 };
 
 /*

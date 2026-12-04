@@ -6,8 +6,8 @@
 #ifndef __MMIO_H__
 #define __MMIO_H__
 
-#include <types.h>
 #include <barrier.h>
+#include <types.h>
 
 static inline uint8_t mmio_read8(uintptr_t addr)
 {

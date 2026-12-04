@@ -5,10 +5,10 @@
  * Console glue: picolibc stdout and stderr on top of the UART driver.
  */
 
-#include <types.h>
-#include <stdio.h>
 #include <console.h>
 #include <drivers/uart_8250.h>
+#include <stdio.h>
+#include <types.h>
 
 static unsigned long console_uart_base;
 
@@ -31,7 +31,8 @@ static int console_flush(FILE *file)
     return 0;
 }
 
-static FILE console = FDEV_SETUP_STREAM(console_putc, NULL, console_flush, _FDEV_SETUP_WRITE);
+static FILE console =
+    FDEV_SETUP_STREAM(console_putc, NULL, console_flush, _FDEV_SETUP_WRITE);
 
 FILE *const stdout = &console;
 FILE *const stderr = &console;

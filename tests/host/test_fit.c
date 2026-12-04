@@ -17,18 +17,18 @@
 
 static int failures;
 
-#define CHECK(cond)                                                       \
-    do {                                                                  \
-        if (!(cond)) {                                                    \
-            failures++;                                                   \
+#define CHECK(cond)                                                         \
+    do {                                                                    \
+        if (!(cond)) {                                                      \
+            failures++;                                                     \
             fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-        }                                                                 \
+        }                                                                   \
     } while (0)
 
-#define FW_SIZE       300u
-#define EXTRA_SIZE    100u
-#define EXTRA_OFFSET  0x200u /* data-offset of the second image */
-#define MEDIUM_SIZE   0x2000u
+#define FW_SIZE      300u
+#define EXTRA_SIZE   100u
+#define EXTRA_OFFSET 0x200u /* data-offset of the second image */
+#define MEDIUM_SIZE  0x2000u
 
 /* What to build; the zero value is a valid one-image FIT with external data. */
 struct fit_opts {
@@ -45,12 +45,12 @@ struct fit_opts {
     bool no_default;         /* /configurations without a default property */
     const void *default_raw; /* raw bytes for default, instead of a string */
     int default_raw_len;
-    const char *firmware;    /* image the configuration names; default "fw" */
-    bool no_firmware;        /* configuration without a firmware property */
-    bool no_load;            /* images without a load address */
-    bool loadable;           /* add a second image, listed under loadables */
-    uint32_t load;           /* load address of "fw" */
-    uint32_t extra_load;     /* load address of "extra" */
+    const char *firmware; /* image the configuration names; default "fw" */
+    bool no_firmware;     /* configuration without a firmware property */
+    bool no_load;         /* images without a load address */
+    bool loadable;        /* add a second image, listed under loadables */
+    uint32_t load;        /* load address of "fw" */
+    uint32_t extra_load;  /* load address of "extra" */
 };
 
 /* The boot medium: a FIT at offset 0. */
@@ -59,8 +59,7 @@ static uint8_t fw_data[FW_SIZE];
 static uint8_t extra_data[EXTRA_SIZE];
 
 static void add_image(void *fdt, const struct fit_opts *o, const char *name,
-                      const uint8_t *data, uint32_t size, uint32_t offset,
-                      uint32_t load)
+                      const uint8_t *data, uint32_t size, uint32_t offset, uint32_t load)
 {
     CHECK(fdt_begin_node(fdt, name) == 0);
     CHECK(fdt_property_string(fdt, "type", "firmware") == 0);
@@ -115,21 +114,19 @@ static size_t build_fit(const struct fit_opts *o)
     CHECK(fdt_begin_node(fdt, "images") == 0);
     add_image(fdt, o, "fw", fw_data, FW_SIZE, 0, o->load);
     if (o->loadable)
-        add_image(fdt, o, "extra", extra_data, EXTRA_SIZE, EXTRA_OFFSET,
-                  o->extra_load);
+        add_image(fdt, o, "extra", extra_data, EXTRA_SIZE, EXTRA_OFFSET, o->extra_load);
     CHECK(fdt_end_node(fdt) == 0);
 
     CHECK(fdt_begin_node(fdt, "configurations") == 0);
     if (o->default_raw)
-        CHECK(fdt_property(fdt, "default", o->default_raw,
-                           o->default_raw_len) == 0);
+        CHECK(fdt_property(fdt, "default", o->default_raw, o->default_raw_len) == 0);
     else if (!o->no_default)
         CHECK(fdt_property_string(fdt, "default",
                                   o->default_cfg ? o->default_cfg : "conf") == 0);
     CHECK(fdt_begin_node(fdt, "conf") == 0);
     if (!o->no_firmware)
-        CHECK(fdt_property_string(fdt, "firmware",
-                                  o->firmware ? o->firmware : "fw") == 0);
+        CHECK(fdt_property_string(fdt, "firmware", o->firmware ? o->firmware : "fw") ==
+              0);
     if (o->loadable)
         CHECK(fdt_property_string(fdt, "loadables", "extra") == 0);
     CHECK(fdt_end_node(fdt) == 0);
@@ -241,8 +238,7 @@ static void test_fit_crc(void)
     CHECK(fit_open(&fit, medium, sizeof(medium)) == FIT_OK);
     CHECK(fit_lookup_config(&fit, &cfg) == FIT_OK);
     CHECK(fit_open_image(&fit, cfg, "firmware", 0, &img) == FIT_OK);
-    CHECK(fit_image_verify_crc(&fit, &img, medium + img.data_offset) ==
-          FIT_ERR_FORMAT);
+    CHECK(fit_image_verify_crc(&fit, &img, medium + img.data_offset) == FIT_ERR_FORMAT);
 }
 
 static void test_fit_config(void)
@@ -267,6 +263,7 @@ static void test_fit_config(void)
      * A malformed default is rejected, not treated as absent: no terminating
      * NUL, empty, an empty string, or more than one string.
      */
+    /* clang-format off */
     static const struct {
         const char *raw;
         int len;
@@ -277,6 +274,7 @@ static void test_fit_config(void)
         { "conf\0conf", 10 },
         { "nope\0conf", 10 },
     };
+    /* clang-format on */
     for (size_t i = 0; i < sizeof(bad_defaults) / sizeof(bad_defaults[0]); i++) {
         build_fit(&(struct fit_opts){ .load = 0x1000,
                                       .default_raw = bad_defaults[i].raw,

@@ -6,53 +6,53 @@
  * moved through the buffer data port: no interrupts and no DMA.
  */
 
-#include <types.h>
-#include <errno.h>
-#include <string.h>
 #include <cpu.h>
-#include <mmio.h>
-#include <timer.h>
 #include <drivers/sdhci.h>
+#include <errno.h>
+#include <mmio.h>
+#include <string.h>
+#include <timer.h>
+#include <types.h>
 
-#define SDHCI_BLOCK_SIZE     0x04u /* 16 bit */
-#define SDHCI_BLOCK_COUNT    0x06u /* 16 bit */
-#define SDHCI_ARGUMENT       0x08u
-#define SDHCI_TRANSFER_MODE  0x0cu /* 16 bit */
-#define SDHCI_COMMAND        0x0eu /* 16 bit */
-#define SDHCI_RESPONSE       0x10u /* four 32 bit registers */
-#define SDHCI_BUFFER         0x20u /* buffer data port */
-#define SDHCI_PRESENT_STATE  0x24u
-#define SDHCI_HOST_CONTROL   0x28u /* 8 bit */
-#define SDHCI_POWER_CONTROL  0x29u /* 8 bit */
-#define SDHCI_CLOCK_CONTROL  0x2cu /* 16 bit */
+#define SDHCI_BLOCK_SIZE      0x04u /* 16 bit */
+#define SDHCI_BLOCK_COUNT     0x06u /* 16 bit */
+#define SDHCI_ARGUMENT        0x08u
+#define SDHCI_TRANSFER_MODE   0x0cu /* 16 bit */
+#define SDHCI_COMMAND         0x0eu /* 16 bit */
+#define SDHCI_RESPONSE        0x10u /* four 32 bit registers */
+#define SDHCI_BUFFER          0x20u /* buffer data port */
+#define SDHCI_PRESENT_STATE   0x24u
+#define SDHCI_HOST_CONTROL    0x28u /* 8 bit */
+#define SDHCI_POWER_CONTROL   0x29u /* 8 bit */
+#define SDHCI_CLOCK_CONTROL   0x2cu /* 16 bit */
 #define SDHCI_TIMEOUT_CONTROL 0x2eu /* 8 bit */
-#define SDHCI_SOFTWARE_RESET 0x2fu /* 8 bit */
-#define SDHCI_INT_STATUS     0x30u /* normal in 15:0, error in 31:16 */
-#define SDHCI_INT_ENABLE     0x34u /* which events set a status bit */
-#define SDHCI_SIGNAL_ENABLE  0x38u /* which status bits raise the interrupt */
-#define SDHCI_HOST_VERSION   0xfeu /* 16 bit */
+#define SDHCI_SOFTWARE_RESET  0x2fu /* 8 bit */
+#define SDHCI_INT_STATUS      0x30u /* normal in 15:0, error in 31:16 */
+#define SDHCI_INT_ENABLE      0x34u /* which events set a status bit */
+#define SDHCI_SIGNAL_ENABLE   0x38u /* which status bits raise the interrupt */
+#define SDHCI_HOST_VERSION    0xfeu /* 16 bit */
 
 #define SDHCI_TRANSFER_MODE_BLOCK_COUNT (1U << 1)
 #define SDHCI_TRANSFER_MODE_AUTO_CMD12  (1U << 2)
 #define SDHCI_TRANSFER_MODE_READ        (1U << 4)
 #define SDHCI_TRANSFER_MODE_MULTI       (1U << 5)
 
-#define SDHCI_COMMAND_RESP_NONE      (0U << 0)
-#define SDHCI_COMMAND_RESP_136       (1U << 0)
-#define SDHCI_COMMAND_RESP_48        (2U << 0)
-#define SDHCI_COMMAND_RESP_48_BUSY   (3U << 0)
-#define SDHCI_COMMAND_CRC_CHECK      (1U << 3)
-#define SDHCI_COMMAND_INDEX_CHECK    (1U << 4)
-#define SDHCI_COMMAND_DATA           (1U << 5)
-#define SDHCI_COMMAND_INDEX(i)       ((uint32_t)(i) << 8)
+#define SDHCI_COMMAND_RESP_NONE    (0U << 0)
+#define SDHCI_COMMAND_RESP_136     (1U << 0)
+#define SDHCI_COMMAND_RESP_48      (2U << 0)
+#define SDHCI_COMMAND_RESP_48_BUSY (3U << 0)
+#define SDHCI_COMMAND_CRC_CHECK    (1U << 3)
+#define SDHCI_COMMAND_INDEX_CHECK  (1U << 4)
+#define SDHCI_COMMAND_DATA         (1U << 5)
+#define SDHCI_COMMAND_INDEX(i)     ((uint32_t)(i) << 8)
 
 #define SDHCI_PRESENT_STATE_CMD_INHIBIT (1U << 0)
 #define SDHCI_PRESENT_STATE_DAT_INHIBIT (1U << 1)
 
-#define SDHCI_HOST_CONTROL_4BIT      (1U << 1)
+#define SDHCI_HOST_CONTROL_4BIT (1U << 1)
 
-#define SDHCI_POWER_CONTROL_ON       (1U << 0)
-#define SDHCI_POWER_CONTROL_3V3      (7U << 1)
+#define SDHCI_POWER_CONTROL_ON  (1U << 0)
+#define SDHCI_POWER_CONTROL_3V3 (7U << 1)
 
 #define SDHCI_CLOCK_CONTROL_INT_EN     (1U << 0) /* internal clock enable */
 #define SDHCI_CLOCK_CONTROL_INT_STABLE (1U << 1)
@@ -60,22 +60,22 @@
 /* 10 bit divider: bits 7:0 of it in 15:8, bits 9:8 in 7:6 */
 #define SDHCI_CLOCK_CONTROL_DIV(n) \
     ((((uint32_t)(n) & 0xffU) << 8) | ((((uint32_t)(n) >> 8) & 0x3U) << 6))
-#define SDHCI_CLOCK_DIV_MAX            1023U
+#define SDHCI_CLOCK_DIV_MAX 1023U
 
 /* Data timeout counter, the longest it goes: TMCLK * 2^27 */
-#define SDHCI_TIMEOUT_CONTROL_MAX    0xeU
+#define SDHCI_TIMEOUT_CONTROL_MAX 0xeU
 
-#define SDHCI_SOFTWARE_RESET_ALL     (1U << 0)
-#define SDHCI_SOFTWARE_RESET_CMD     (1U << 1)
-#define SDHCI_SOFTWARE_RESET_DAT     (1U << 2)
+#define SDHCI_SOFTWARE_RESET_ALL (1U << 0)
+#define SDHCI_SOFTWARE_RESET_CMD (1U << 1)
+#define SDHCI_SOFTWARE_RESET_DAT (1U << 2)
 
-#define SDHCI_INT_CMD_COMPLETE       (1U << 0)
-#define SDHCI_INT_TRANSFER_COMPLETE  (1U << 1)
-#define SDHCI_INT_BUFFER_READ_READY  (1U << 5)
-#define SDHCI_INT_ERROR              (1U << 15) /* any bit of 31:16 is set */
-#define SDHCI_INT_CMD_TIMEOUT        (1U << 16)
-#define SDHCI_INT_ERROR_MASK         0xffff8000U
-#define SDHCI_INT_ALL                0xffffffffU
+#define SDHCI_INT_CMD_COMPLETE      (1U << 0)
+#define SDHCI_INT_TRANSFER_COMPLETE (1U << 1)
+#define SDHCI_INT_BUFFER_READ_READY (1U << 5)
+#define SDHCI_INT_ERROR             (1U << 15) /* any bit of 31:16 is set */
+#define SDHCI_INT_CMD_TIMEOUT       (1U << 16)
+#define SDHCI_INT_ERROR_MASK        0xffff8000U
+#define SDHCI_INT_ALL               0xffffffffU
 
 #define SDHCI_HOST_VERSION_SPEC_MASK 0xffU
 #define SDHCI_HOST_VERSION_SPEC_300  2U
@@ -85,7 +85,7 @@
 #define SDHCI_INHIBIT_TIMEOUT_US      100000
 #define SDHCI_CMD_TIMEOUT_US          100000
 /* Per block, and for a card to release busy. Cards may take 100ms to read. */
-#define SDHCI_DATA_TIMEOUT_US         1000000
+#define SDHCI_DATA_TIMEOUT_US 1000000
 
 static uint8_t sdhci_read8(const struct sdhci *host, unsigned int reg)
 {
@@ -183,8 +183,7 @@ static int sdhci_read_data(const struct sdhci *host, const struct sdhci_cmd *cmd
     int rc;
 
     for (unsigned int b = 0; b < cmd->blocks; b++) {
-        rc = sdhci_wait_int(host, SDHCI_INT_BUFFER_READ_READY,
-                            SDHCI_DATA_TIMEOUT_US);
+        rc = sdhci_wait_int(host, SDHCI_INT_BUFFER_READ_READY, SDHCI_DATA_TIMEOUT_US);
         if (rc) {
             return rc;
         }
@@ -241,8 +240,8 @@ int sdhci_send_cmd(const struct sdhci *host, struct sdhci_cmd *cmd)
     case SDHCI_RESP_R1:
     case SDHCI_RESP_R6:
     case SDHCI_RESP_R7:
-        flags = SDHCI_COMMAND_RESP_48 | SDHCI_COMMAND_CRC_CHECK |
-                SDHCI_COMMAND_INDEX_CHECK;
+        flags =
+            SDHCI_COMMAND_RESP_48 | SDHCI_COMMAND_CRC_CHECK | SDHCI_COMMAND_INDEX_CHECK;
         break;
     case SDHCI_RESP_R1B:
         flags = SDHCI_COMMAND_RESP_48_BUSY | SDHCI_COMMAND_CRC_CHECK |
@@ -293,8 +292,7 @@ int sdhci_send_cmd(const struct sdhci *host, struct sdhci_cmd *cmd)
         }
     }
     if (!rc && (data || busy)) {
-        rc = sdhci_wait_int(host, SDHCI_INT_TRANSFER_COMPLETE,
-                            SDHCI_DATA_TIMEOUT_US);
+        rc = sdhci_wait_int(host, SDHCI_INT_TRANSFER_COMPLETE, SDHCI_DATA_TIMEOUT_US);
     }
 
     if (rc) {
@@ -333,8 +331,7 @@ int sdhci_set_clock(struct sdhci *host, uint32_t max_hz)
     sdhci_write16(host, SDHCI_CLOCK_CONTROL, clk);
 
     timeout_start(&timeout, SDHCI_CLOCK_STABLE_TIMEOUT_US);
-    while (!(sdhci_read16(host, SDHCI_CLOCK_CONTROL) &
-             SDHCI_CLOCK_CONTROL_INT_STABLE)) {
+    while (!(sdhci_read16(host, SDHCI_CLOCK_CONTROL) & SDHCI_CLOCK_CONTROL_INT_STABLE)) {
         if (timeout_expired(&timeout)) {
             return -ETIMEDOUT;
         }

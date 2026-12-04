@@ -7,12 +7,12 @@
  * setup and I/O live in uart_8250.c.
  */
 
-#include <types.h>
+#include <drivers/uart_8250.h>
+#include <drivers/uart_dw_16550.h>
 #include <errno.h>
 #include <mmio.h>
 #include <timer.h>
-#include <drivers/uart_8250.h>
-#include <drivers/uart_dw_16550.h>
+#include <types.h>
 
 #define UART_DW_USR 0x7cu /* DW UART status register   */
 #define UART_DW_DLF 0xc0u /* DW divisor latch fraction */
@@ -63,17 +63,17 @@ int uart_dw_16550_init(unsigned long base, uint64_t clock_freq, unsigned int bau
     /* Use ~round-nearest division instead of truncating */
     if (dlf_bits == 0x3f) {
         /* 6-bit fractional divisor case */
-        ratio   = ((clock_freq << 2) + (baud / 2)) / baud;
+        ratio = ((clock_freq << 2) + (baud / 2)) / baud;
         divisor = ratio >> 6;
-        fract   = ratio & 0x3f;
+        fract = ratio & 0x3f;
     } else {
         ratio = (clock_freq + (baud / 2)) / baud;
         if (dlf_bits == 0xf) {
             divisor = ratio >> 4;
-            fract   = ratio & 0xf;
+            fract = ratio & 0xf;
         } else {
             divisor = (ratio + 8) >> 4;
-            fract   = 0;
+            fract = 0;
         }
     }
 

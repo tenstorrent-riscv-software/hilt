@@ -3,8 +3,8 @@
  * SPDX-FileCopyrightText: 2025-2026 Tenstorrent USA, Inc.
  */
 
-#include <types.h>
 #include <timer.h>
+#include <types.h>
 
 uint64_t timebase_frequency;
 

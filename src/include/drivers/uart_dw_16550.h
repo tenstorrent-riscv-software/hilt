@@ -6,8 +6,8 @@
 #ifndef __DRIVERS_UART_DW_16550_H__
 #define __DRIVERS_UART_DW_16550_H__
 
-#include <types.h>
 #include <drivers/uart_8250.h>
+#include <types.h>
 
 /*
  * Initialise a DesignWare DW_apb_uart at base for the given baud rate:

@@ -3,15 +3,15 @@
  * SPDX-FileCopyrightText: 2025-2026 Tenstorrent USA, Inc.
  */
 
+#include "image/boot_image.h"
+#include "image/fit.h"
+#include "image/simg.h"
 #include <errno.h>
 #include <stdio.h>
 #include <types.h>
-#include "image/boot_image.h"
-#include "image/simg.h"
-#include "image/fit.h"
 
-int load_simg(const struct boot_image *image, boot_image_read_fn read,
-                          void *ctx, uint32_t *entry)
+int load_simg(const struct boot_image *image, boot_image_read_fn read, void *ctx,
+              uint32_t *entry)
 {
     uint32_t offset = image->nor_offset;
     uint8_t *dest = (uint8_t *)image->load_addr;
@@ -81,10 +81,9 @@ static int fit_errno(enum fit_status st)
 }
 
 /* Read one FIT image from the boot medium to its load address and check it. */
-static int load_fit_image(const struct boot_image *image, const char *prop,
-                          int cfg, boot_image_read_fn read, int idx,
-                          void *ctx, const struct fit *fit,
-                          struct fit_image *img)
+static int load_fit_image(const struct boot_image *image, const char *prop, int cfg,
+                          boot_image_read_fn read, int idx, void *ctx,
+                          const struct fit *fit, struct fit_image *img)
 {
     enum fit_status st;
     void *dest;
@@ -95,8 +94,7 @@ static int load_fit_image(const struct boot_image *image, const char *prop,
         return -ENOENT;
     }
     if (st != FIT_OK) {
-        printf("%s: bad FIT %s: %s\n", image->name, prop,
-               fit_status_str(st));
+        printf("%s: bad FIT %s: %s\n", image->name, prop, fit_status_str(st));
         return fit_errno(st);
     }
 
@@ -107,8 +105,7 @@ static int load_fit_image(const struct boot_image *image, const char *prop,
 
     /* fit_open() bounded data_offset + data_size by max_size, so no overflow. */
     dest = (void *)(uintptr_t)img->load;
-    rc = read(ctx, image->nor_offset + (uint32_t)img->data_offset, dest,
-              img->data_size);
+    rc = read(ctx, image->nor_offset + (uint32_t)img->data_offset, dest, img->data_size);
     if (rc) {
         printf("%s: %s: read failed: %d\n", image->name, img->name, rc);
         return rc;
@@ -126,8 +123,8 @@ static int load_fit_image(const struct boot_image *image, const char *prop,
 }
 
 /* Load the entire fit images from boot media into memory */
-static int load_fit(const struct boot_image *image, boot_image_read_fn read,
-                          void *ctx, uint32_t *entry)
+static int load_fit(const struct boot_image *image, boot_image_read_fn read, void *ctx,
+                    uint32_t *entry)
 {
     const size_t hdr_size = FIT_FDT_HEADER_SIZE;
     uint8_t *fdt = (uint8_t *)image->load_addr;
@@ -159,8 +156,8 @@ static int load_fit(const struct boot_image *image, boot_image_read_fn read,
         return -ENOSPC;
     }
     if (fdt_size > image->fdt_max_size) {
-        printf("%s: 0x%x byte FDT does not fit the 0x%x byte FDT buffer\n",
-               image->name, (unsigned)fdt_size, (unsigned)image->fdt_max_size);
+        printf("%s: 0x%x byte FDT does not fit the 0x%x byte FDT buffer\n", image->name,
+               (unsigned)fdt_size, (unsigned)image->fdt_max_size);
         return -ENOSPC;
     }
 
@@ -192,7 +189,7 @@ static int load_fit(const struct boot_image *image, boot_image_read_fn read,
     }
 
     /* Now load all loadables */
-    for(int i = 0;; i++) {
+    for (int i = 0;; i++) {
         rc = load_fit_image(image, "loadables", cfg, read, i, ctx, &fit, &img);
         if (rc == -ENOENT) { /* End of the list of images */
             break;

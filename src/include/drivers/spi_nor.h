@@ -12,8 +12,8 @@ struct dwc_ssi;
 
 struct spi_nor {
     const struct dwc_ssi *ssi;
-    uint32_t jedec_id;    /* manufacturer << 16 | type << 8 | capacity */
-    uint32_t size;        /* bytes */
+    uint32_t jedec_id; /* manufacturer << 16 | type << 8 | capacity */
+    uint32_t size;     /* bytes */
 };
 
 /* Read the JEDEC ID and size the part. -ENODEV if nothing sane answers. */
