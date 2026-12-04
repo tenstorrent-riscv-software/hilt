@@ -30,8 +30,8 @@ hilt_inc = include_directories(
 # simg parsing source code. Must be able to be compiled on the host for testing
 image_sources = files('src/crc32.c', 'src/image/simg.c', 'src/image/boot_image.c')
 fit_sources = files('src/image/fit.c')
-# Block device code, also compiled on the host for testing
-block_sources = files('src/block/block.c')
+# Block device and partition table code, also compiled on the host for testing
+block_sources = files('src/block/block.c', 'src/block/gpt.c')
 
 python = find_program('python3')
 bin2hex = files('tools/bin2hex.py')
@@ -358,6 +358,7 @@ else
   block_lib = static_library(
     'block',
     block_sources,
+    files('src/crc32.c'),
     include_directories: hilt_inc,
   )
 
@@ -369,4 +370,13 @@ else
   )
 
   test('block', test_block)
+
+  test_gpt = executable(
+    'test_gpt',
+    'tests/host/test_gpt.c',
+    include_directories: hilt_inc,
+    link_with: block_lib,
+  )
+
+  test('gpt', test_gpt)
 endif
