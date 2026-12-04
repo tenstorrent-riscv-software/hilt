@@ -20,6 +20,8 @@ struct settings_table_init {
     uint8_t platform;   /* Offset 0x0 */
     uint32_t baud;      /* Offset 0x4 */
     uint32_t frequency; /* Offset 0x8 */
+    uint64_t cpl_cluster_fuse; /* Passed directly to CPL */
+    uint64_t cpl_reset_vector; /* Passed directly to CPL */
 };
 
 #endif /* __SETTINGS_TABLE_H__ */

@@ -104,6 +104,31 @@ const struct boot_image *platform_atlantis_boot_images(size_t *count)
 #endif
 
 /*
+ * CPL cluster fuse configuration: the low byte is the shared cache harvest
+ * strap, one bit for every four ways, and each Ascalon core has an enable bit
+ * with a 3 bit VID above it. By default only core 0 is enabled, as VID 0,
+ * with 24 of the shared cache ways.
+ */
+#define CPL_CLUSTER_FUSE_HARVEST_STRAP(ways4) ((uint64_t)(ways4) & 0xffu)
+#define CPL_CLUSTER_FUSE_CORE_ENABLE(core)    (1ull << (16 + 4 * (core)))
+#define CPL_CLUSTER_FUSE_CORE_VID(core, vid)  ((uint64_t)(vid) << (17 + 4 * (core)))
+
+#ifndef CPL_CLUSTER_FUSE
+#define CPL_CLUSTER_FUSE \
+    (CPL_CLUSTER_FUSE_HARVEST_STRAP(0x3f) | CPL_CLUSTER_FUSE_CORE_ENABLE(0) | \
+     CPL_CLUSTER_FUSE_CORE_VID(0, 0))
+#endif
+
+/*
+ * Where the Ascalon cores start executing: tt-hart-init, the first image of
+ * the ascalon-fw FIT. It is loaded at 0x60010000 in the RCPU view of DDR,
+ * which Ascalon sees 0x60000000 lower.
+ */
+#ifndef CPL_RESET_VECTOR
+#define CPL_RESET_VECTOR 0x10000ull
+#endif
+
+/*
  * Linked at RCPU_BOOT_SETTINGS_OFFSET in the image, see linker/hilt.ld.in.
  * hilt should read this table to determine settings to use and not depend on
  * compile time options. This table may be changed after building.
@@ -113,6 +138,8 @@ static const volatile struct settings_table_init boot_settings
     .platform  = PLATFORM_TYPE,
     .baud      = CONSOLE_BAUD,
     .frequency = OSC_CLOCK_FREQUENCY,
+    .cpl_cluster_fuse = CPL_CLUSTER_FUSE,
+    .cpl_reset_vector = CPL_RESET_VECTOR,
 };
 
 uintptr_t platform_atlantis_boot_settings(void)
