@@ -27,6 +27,12 @@ struct boot_image {
     size_t max_size;             /* limit on the whole SIMG or FIT */
     size_t fdt_max_size;         /* FIT only: room at load_addr for the FIT's FDT */
     uint32_t nor_offset;         /* byte offset of the SIMG or FIT in NOR flash */
+    /*
+     * Name of the GPT partition on an SD card that holds the SIMG or FIT. NULL
+     * for the first partition in use whatever its name, as the mask ROM has
+     * it.
+     */
+    const char *sd_partition;
 };
 
 /* Get the entry point for a boot image */

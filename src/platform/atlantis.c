@@ -4,6 +4,7 @@
  */
 
 #include <block/block.h>
+#include <block/gpt.h>
 #include <console.h>
 #include <drivers/dwc_ssi.h>
 #include <drivers/sd_card.h>
@@ -47,6 +48,8 @@ static const struct boot_image bootrom_images[] = {
         .load_addr = HILT_BOOT_LOAD_ADDR,
         .max_size = HILT_BOOT_MAX_SIZE,
         .nor_offset = HILT_BOOT_NOR_OFFSET,
+        /* From the first partition in use, as the mask ROM loads it. */
+        .sd_partition = NULL,
     },
 };
 
@@ -66,6 +69,7 @@ static const struct boot_image fsbl_boot_images[] = {
         .fdt_max_size = sizeof(fdt_buffer),
         .max_size = PLATFORM_FW_MAX_SIZE,
         .nor_offset = PLATFORM_FW_NOR_OFFSET,
+        .sd_partition = PLATFORM_FW_SD_PARTITION,
     },
     {
         .name = "ascalon-fw",
@@ -74,6 +78,7 @@ static const struct boot_image fsbl_boot_images[] = {
         .fdt_max_size = sizeof(fdt_buffer),
         .max_size = ASCALON_FW_MAX_SIZE,
         .nor_offset = ASCALON_FW_NOR_OFFSET,
+        .sd_partition = ASCALON_FW_SD_PARTITION,
     },
 };
 
@@ -411,7 +416,7 @@ static int nor_init(struct dwc_ssi *ssi, struct spi_nor *nor)
 struct image_source {
     const struct block_dev *dev;
     uint64_t offset; /* of the start of the image, in bytes */
-    uint64_t size;   /* of the slot the image is in, in bytes */
+    uint64_t size;   /* of the NOR slot or the partition, in bytes */
 };
 
 /* boot_image_read_fn that reads from a struct image_source. */
@@ -419,7 +424,7 @@ static int image_source_read(void *ctx, uint32_t off, void *buf, size_t len)
 {
     const struct image_source *src = ctx;
 
-    /* Do not read into whatever follows the slot. */
+    /* Do not read into whatever follows the slot or the partition. */
     if (off > src->size || len > src->size - off) {
         return -ERANGE;
     }
@@ -503,23 +508,53 @@ static int sd_init(struct sdhci *host, struct sd_card *card)
     return 0;
 }
 
-/*
- * The images are at the same offsets on the SD card as they are in NOR flash.
- * This holds until HILT can find them through the partition table.
- */
+/* Find the partition of an image through the partition table of the card. */
+static int sd_find_image(const struct boot_image *image, const struct block_dev *dev,
+                         struct image_source *src)
+{
+    struct gpt_partition part;
+    struct gpt gpt;
+    int rc;
+
+    rc = gpt_open(&gpt, dev);
+    if (rc) {
+        printf("no valid GPT on the SD card rc=%d\n", rc);
+        return rc;
+    }
+    if (gpt.backup) {
+        printf("primary GPT is not valid, using the backup\n");
+    }
+
+    if (image->sd_partition) {
+        rc = gpt_find_partition(&gpt, image->sd_partition, &part);
+    } else {
+        rc = gpt_first_partition(&gpt, &part);
+    }
+    if (rc) {
+        printf("%s: no usable SD partition (%s) rc=%d\n", image->name,
+               image->sd_partition ? image->sd_partition : "first in use", rc);
+        return rc;
+    }
+
+    /* Partitions are numbered from 1, as partitioning tools have them. */
+    printf("%s: SD partition %u, %llu blocks at block %llu\n", image->name,
+           (unsigned)part.index + 1, (unsigned long long)part.blocks,
+           (unsigned long long)part.first_lba);
+    src->dev = dev;
+    src->offset = part.first_lba * SD_BLOCK_SIZE;
+    src->size = part.blocks * SD_BLOCK_SIZE;
+    return 0;
+}
+
 static int load_image_sd(const struct boot_image *image, uint32_t *entry)
 {
     int rc, shutdown_rc;
+    struct image_source src;
     struct block_dev dev = {
         .ctx = &sd_card,
         .block_size = SD_BLOCK_SIZE,
         .bounce = sd_bounce,
         .read = sd_block_read,
-    };
-    struct image_source src = {
-        .dev = &dev,
-        .offset = image->nor_offset,
-        .size = image->max_size,
     };
 
     /* Shutting the controller down powers the card off, so start over. */
@@ -530,10 +565,12 @@ static int load_image_sd(const struct boot_image *image, uint32_t *entry)
     }
     dev.blocks = sd_card.blocks;
 
-    printf("%s: SD offset 0x%x\n", image->name, (unsigned)image->nor_offset);
-    rc = boot_image_load_image(image, &image_source_read, &src, entry);
-    if (rc) {
-        printf("failed to load boot_images from SD rc=%d\n", rc);
+    rc = sd_find_image(image, &dev, &src);
+    if (!rc) {
+        rc = boot_image_load_image(image, &image_source_read, &src, entry);
+        if (rc) {
+            printf("failed to load boot_images from SD rc=%d\n", rc);
+        }
     }
 
     /* shutdown the SD controller even if the load failed */

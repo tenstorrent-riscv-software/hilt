@@ -267,7 +267,7 @@ if meson.is_cross_build()
     )
   endif
 
-  # Images placed in the NOR image
+  # Images placed in the NOR and SD card images
   nor_images = [hilt_simg, platform_fw_fit]
 
   # The ascalon-fw FIT is optional: its NOR slot is left erased without one.
@@ -287,14 +287,14 @@ if meson.is_cross_build()
     build_by_default: true,
   )
 
-  # SD card image. The SIMGs are at the same offsets as in the NOR image until
-  # the partition layout of an SD card is defined.
+  # Generate the SD card image: a GPT disk with a partition for each of the
+  # images, named and sized from the definitions in layout.h.
   hilt_sd = custom_target(
     'sd.img',
-    input: [mknor, nor_images],
+    input: [mksd, nor_images],
     output: 'sd.img',
     command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: files('src/include/platform/layout.h'),
+    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
     build_by_default: true,
   )
 else
