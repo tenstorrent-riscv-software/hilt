@@ -26,13 +26,21 @@ void clock_gmac_set_cg_enable(uint32_t mask, bool enable);
 
 void clock_pcie_set_cg_enable(uint32_t mask, bool enable);
 
-int clock_lpddr_init(void);
+/*
+ * DDR, MM, HSIO, and PCIe all sit behind bus. They have an option for running
+ * the PLL in bypass to run off the external oscillator. Set bypass to true to
+ * initialize these subsystems with the PLL in bypass.
+ *
+ * RCPU and NOCC have a root clock mux which is used to run in bypass instead of
+ * the PLL bypass.
+ */
+int clock_lpddr_init(bool bypass);
 
-int clock_mm_init(void);
+int clock_mm_init(bool bypass);
 
-int clock_hsio_init(void);
+int clock_hsio_init(bool bypass);
 
-int clock_pcie_init(void);
+int clock_pcie_init(bool bypass);
 
 /* Enable the RCPU PLL and run the RCPU off it */
 int clock_rcpu_init(uint32_t osc_frequency, bool haps);
