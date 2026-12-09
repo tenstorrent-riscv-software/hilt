@@ -188,8 +188,9 @@ uintptr_t platform_atlantis_boot_info(void)
         .magic = BOOT_INFO_MAGIC,
         .size = sizeof(boot_info),
         .version = BOOT_INFO_VERSION,
-        .options = 0,                /* options is not in the boot settings yet. */
-        .mtimer_frequency = 6250000, /* Default to 6.25 MHz for now. */
+        .options = 0, /* options is not in the boot settings yet. */
+        .mtimer_frequency =
+            (uint32_t)mtimer_clock_frequency(boot_settings.frequency, is_haps()),
         .lsio_frequency =
             (uint32_t)uart_clock_frequency(boot_settings.frequency, is_haps()),
         /* cpl_cluster_fuse and cpl_reset_vector are not in boot settings table yet */
