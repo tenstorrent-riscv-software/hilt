@@ -14,10 +14,10 @@
 #include <image/simg.h>
 #include <mmio.h>
 #include <platform/atlantis.h>
+#include <platform/boot_settings.h>
 #include <platform/clock.h>
 #include <platform/layout.h>
 #include <platform/reset.h>
-#include <platform/settings_table.h>
 #include <platform/soc_mmr.h>
 #include <stdio.h>
 #include <string.h>
@@ -86,60 +86,6 @@ const struct boot_image *platform_atlantis_boot_images(size_t *count)
     return fsbl_boot_images;
 }
 
-#if defined(BUILD_PLATFORM_HAPS_BOOT)
-#define PLATFORM_TYPE PLATFORM_HAPS_BOOT
-#elif defined(BUILD_PLATFORM_HAPS_PCIE)
-#define PLATFORM_TYPE PLATFORM_HAPS_PCIE
-#else
-#define PLATFORM_TYPE PLATFORM_SILICON
-#endif
-
-#ifndef OSC_CLOCK_FREQUENCY
-#define OSC_CLOCK_FREQUENCY (24 * 1000000) /* Default to 24MHz */
-#endif
-
-/* Default to 9600 for now, will override based on efuse value */
-#ifndef CONSOLE_BAUD
-#define CONSOLE_BAUD 9600U
-#endif
-
-/*
- * Linked at RCPU_BOOT_SETTINGS_OFFSET in the image, see linker/hilt.ld.in.
- * hilt should read this table to determine settings to use and not depend on
- * compile time options. This table may be changed after building.
- */
-/* clang-format off */
-static const volatile struct settings_table_init boot_settings
-    __attribute__((section(".boot_settings"), used)) = {
-    .platform  = PLATFORM_TYPE,
-    .baud      = CONSOLE_BAUD,
-    .frequency = OSC_CLOCK_FREQUENCY,
-};
-/* clang-format on */
-
-uintptr_t platform_atlantis_boot_settings(void)
-{
-    /* Only the boot stage passes settings on, to the runtime stage */
-    if (platform_atlantis_is_bootrom()) {
-        return 0;
-    }
-    return (uintptr_t)&boot_settings;
-}
-
-const char *platform_atlantis_platform_name(void)
-{
-    switch (boot_settings.platform) {
-    case PLATFORM_HAPS_BOOT:
-        return "HAPS boot";
-    case PLATFORM_HAPS_PCIE:
-        return "HAPS PCIe";
-    case PLATFORM_SILICON:
-        return "silicon";
-    default:
-        return "unknown";
-    }
-}
-
 #define UART0_BASE 0x48100000U
 #define QSPI0_BASE 0x4A000000U
 #define SDIO0_BASE 0xB4020000U
@@ -157,23 +103,23 @@ const char *platform_atlantis_platform_name(void)
 
 static bool is_haps(void)
 {
-    return boot_settings.platform == PLATFORM_HAPS_BOOT ||
-           boot_settings.platform == PLATFORM_HAPS_PCIE;
+    return boot_settings_platform() == PLATFORM_HAPS_BOOT ||
+           boot_settings_platform() == PLATFORM_HAPS_PCIE;
 }
 
 static bool has_pcie(void)
 {
-    return boot_settings.platform != PLATFORM_HAPS_BOOT;
+    return boot_settings_platform() != PLATFORM_HAPS_BOOT;
 }
 
 static bool has_hsio(void)
 {
-    return boot_settings.platform != PLATFORM_HAPS_PCIE;
+    return boot_settings_platform() != PLATFORM_HAPS_PCIE;
 }
 
 static bool has_mm(void)
 {
-    return boot_settings.platform != PLATFORM_HAPS_PCIE;
+    return boot_settings_platform() != PLATFORM_HAPS_PCIE;
 }
 
 static uint32_t get_boot_mode(void)
@@ -338,7 +284,7 @@ void clock_init(void)
 int platform_atlantis_init(void)
 {
     int rcpu_rc = 0, nocc_rc = 0;
-    time_init(rcpu_clock_frequency(boot_settings.frequency, is_haps()));
+    time_init(rcpu_clock_frequency(boot_settings_frequency(), is_haps()));
 
     reset_release_bus(SOC_BUS_RSTN_NOCC_CLK);
 
@@ -352,14 +298,14 @@ int platform_atlantis_init(void)
      */
     if (!platform_atlantis_is_bootrom()) {
         /* Leave the RCPU and NOCC in bypass for the bootrom image */
-        rcpu_rc = clock_rcpu_init(boot_settings.frequency, is_haps());
+        rcpu_rc = clock_rcpu_init(boot_settings_frequency(), is_haps());
         nocc_rc = clock_nocc_init();
     }
 
     /* Ignore failing uart_init for now until postcodes are added */
     uart_dw_16550_init(UART0_BASE,
-                       uart_clock_frequency(boot_settings.frequency, is_haps()),
-                       boot_settings.baud);
+                       uart_clock_frequency(boot_settings_frequency(), is_haps()),
+                       boot_settings_baud());
 
     /*
      * Initialize the console even if uart_init failed to prevent printf()
@@ -389,7 +335,7 @@ static int nor_init(struct dwc_ssi *ssi, struct spi_nor *nor)
     int rc;
 
     rc = dwc_ssi_init(ssi, QSPI0_BASE,
-                      qspi_clock_frequency(boot_settings.frequency, is_haps()),
+                      qspi_clock_frequency(boot_settings_frequency(), is_haps()),
                       QSPI_MAX_SCLK_HZ, QSPI_FIFO_DEPTH);
     if (rc) {
         return rc;
@@ -500,7 +446,7 @@ static int sd_init(struct sdhci *host, struct sd_card *card)
     int rc;
 
     rc = sdhci_init(host, SDIO0_BASE,
-                    sdio_clock_frequency(boot_settings.frequency, is_haps()));
+                    sdio_clock_frequency(boot_settings_frequency(), is_haps()));
     if (rc) {
         return rc;
     }

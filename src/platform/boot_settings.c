@@ -44,6 +44,11 @@ static const volatile struct boot_settings boot_settings
     __attribute__((section(".boot_settings"), used)) = BOOT_SETTINGS_DEFAULTS;
 /* clang-format on */
 
+uintptr_t platform_atlantis_boot_settings(void)
+{
+    return (uintptr_t)&boot_settings;
+}
+
 uint8_t boot_settings_platform(void)
 {
     return boot_settings.platform;
@@ -77,4 +82,20 @@ uint64_t boot_settings_cpl_cluster_fuse(void)
 uint64_t boot_settings_cpl_reset_vector(void)
 {
     return boot_settings.cpl_reset_vector;
+}
+
+const char *platform_atlantis_platform_name(void)
+{
+    switch (boot_settings.platform) {
+    case PLATFORM_HAPS_BOOT:
+        return "HAPS boot";
+    case PLATFORM_HAPS_PCIE:
+        return "HAPS PCIe";
+    case PLATFORM_EVB:
+        return "EVB";
+    case PLATFORM_SLT:
+        return "SLT";
+    default:
+        return "unknown";
+    }
 }
