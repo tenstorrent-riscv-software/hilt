@@ -27,18 +27,12 @@
 #define BOOT_SETTINGS_FLAGS_OVERRIDE_CPL_CLUSTER_FUSE BIT(3)
 #define BOOT_SETTINGS_FLAGS_OVERRIDE_CPL_RESET_VECTOR BIT(4)
 
-#define PLATFORM_UNKNOWN   0u
-#define PLATFORM_EVB       1u /* EVB, and QEMU */
-#define PLATFORM_SLT       2u
-#define PLATFORM_HAPS_BOOT 3u /* HAPS boot model */
-#define PLATFORM_HAPS_PCIE 4u /* HAPS PCIe model */
-
 struct boot_settings {
     uint32_t magic;            /* 0x00: BOOT_SETTINGS_MAGIC */
     uint16_t size;             /* 0x04: size of this struct in bytes */
     uint16_t version;          /* 0x06: BOOT_SETTINGS_VERSION */
     uint32_t flags;            /* 0x08: BOOT_SETTINGS_FLAGS_OVERRIDE_* */
-    uint8_t platform;          /* 0x0c: PLATFORM_* */
+    uint8_t platform;          /* 0x0c: PLATFORM_*, see boot_options.h */
     uint8_t reserved;          /* 0x0d: zero */
     uint16_t options;          /* 0x0e: BOOT_OPTIONS_*, see boot_options.h */
     uint32_t baud;             /* 0x10: console baud rate */

@@ -3,7 +3,7 @@
  * SPDX-FileCopyrightText: 2026 Tenstorrent USA, Inc.
  *
  * Boot options are the bits of the options member of the boot settings and
- * of the boot info.
+ * of the boot info. The platform types both of them hold are here as well.
  */
 
 #pragma once
@@ -15,3 +15,10 @@
 #define BOOT_OPTIONS_HSIO_BYPASS     BIT(4) /* Leave the HSIO PLL in bypass */
 /* When the HSIO is in bypass, run at 24MHz instead of 400Khz default */
 #define BOOT_OPTIONS_SD_HIGH_SPEED BIT(5)
+
+/* The platform member of the boot settings and of the boot info */
+#define PLATFORM_UNKNOWN   0u
+#define PLATFORM_EVB       1u /* EVB, and QEMU */
+#define PLATFORM_SLT       2u
+#define PLATFORM_HAPS_BOOT 3u /* HAPS boot model */
+#define PLATFORM_HAPS_PCIE 4u /* HAPS PCIe model */
