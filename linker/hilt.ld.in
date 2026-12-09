@@ -58,6 +58,7 @@ SECTIONS
         . = 0x200;
         PROVIDE(__boot_settings = .);
         KEEP(*(.boot_settings))
+        . = 0x300;
         *(.text*)
     } > REGION_TEXT
 
