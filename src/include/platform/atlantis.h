@@ -26,12 +26,6 @@ uint32_t get_boot_mode(void);
 const char *platform_atlantis_boot_mode_name(void);
 const char *platform_atlantis_boot_cause_name(void);
 
-/*
- * Address of the struct boot_settings to hand to the next stage in a1,
- * 0 when this stage does not provide one.
- */
-uintptr_t platform_atlantis_boot_settings(void);
-
 const char *platform_atlantis_platform_name(void);
 
 /*

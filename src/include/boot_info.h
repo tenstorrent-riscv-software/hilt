@@ -59,3 +59,9 @@ static inline bool boot_info_option_set(const struct boot_info *info, uint16_t o
 {
     return (info->options & options) == options;
 }
+
+/*
+ * Address of the struct boot_info to hand to the next stage in a1,
+ * 0 when this stage does not provide one.
+ */
+uintptr_t platform_atlantis_boot_info(void);
