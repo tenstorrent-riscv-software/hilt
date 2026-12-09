@@ -728,3 +728,23 @@ uint64_t rcpu_clock_frequency(uint32_t osc_frequency, bool haps)
     }
     return pll_frequency(osc_frequency, &rcpu_pll_dividers);
 }
+
+uint64_t mtimer_clock_frequency(uint32_t osc_frequency, bool haps)
+{
+    uint32_t cfg, div4, rtc;
+
+    /* A HAPS model has no PLL and divides its oscillator by 24. */
+    if (haps) {
+        return osc_frequency / 24;
+    }
+
+    /*
+     * The machine timer counts rcpu_rtc_clk: the RCPU clock through its div4
+     * and rtc dividers. The default values are  4 and by 24, which is
+     * 6.25 MHz with the RCPU on its 600 MHz PLL.
+     */
+    cfg = soc_mmr_read(MMR_SOC_RCPU_DIV_CFG);
+    div4 = (cfg & SOC_RCPU_DIV_CFG_DIV4_MASK) >> SOC_RCPU_DIV_CFG_DIV4_SHIFT;
+    rtc = (cfg & SOC_RCPU_DIV_CFG_RTC_MASK) >> SOC_RCPU_DIV_CFG_RTC_SHIFT;
+    return rcpu_clock_frequency(osc_frequency, haps) / (div4 + 1) / (rtc + 1);
+}
