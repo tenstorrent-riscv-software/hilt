@@ -15,6 +15,7 @@ int main(void)
 {
     const struct boot_image *images;
     uint32_t entry = 0;
+    uintptr_t boot_info;
     size_t count;
     bool is_bootrom;
     const char *target = "SRAM";
@@ -53,9 +54,10 @@ int main(void)
             cpu_idle();
     }
 
-    printf("HILT: handoff at 0x%08x, boot settings at 0x%08x\n", (unsigned)entry,
-           (unsigned)platform_atlantis_boot_settings());
+    boot_info = platform_atlantis_boot_info();
+    printf("HILT: handoff at 0x%08x, boot info at 0x%08x\n", (unsigned)entry,
+           (unsigned)boot_info);
     printf("HILT: complete\n");
     fflush(stdout);
-    cpu_handoff(entry, csr_read(CSR_MHARTID), platform_atlantis_boot_settings());
+    cpu_handoff(entry, csr_read(CSR_MHARTID), boot_info);
 }

@@ -3,6 +3,7 @@
  * SPDX-FileCopyrightText: 2025-2026 Tenstorrent USA, Inc.
  */
 
+#include <boot_info.h>
 #include <console.h>
 #include <drivers/dwc_ssi.h>
 #include <drivers/sd_card.h>
@@ -117,15 +118,6 @@ static const volatile struct settings_table_init boot_settings
 };
 /* clang-format on */
 
-uintptr_t platform_atlantis_boot_settings(void)
-{
-    /* Only the boot stage passes settings on, to the runtime stage */
-    if (platform_atlantis_is_bootrom()) {
-        return 0;
-    }
-    return (uintptr_t)&boot_settings;
-}
-
 const char *platform_atlantis_platform_name(void)
 {
     switch (boot_settings.platform) {
@@ -180,6 +172,31 @@ static uint32_t get_boot_mode(void)
 {
     uint32_t reg = soc_mmr_read(MMR_SOC_RCPU_BOOT_MODE);
     return (reg & SOC_RCPU_BOOT_MODE_BOOT_SEL_MASK) >> SOC_RCPU_BOOT_MODE_BOOT_SEL_SHIFT;
+}
+
+/* The boot info handed to the runtime stage, see platform/boot_info.h */
+static struct boot_info boot_info;
+
+uintptr_t platform_atlantis_boot_info(void)
+{
+    /* Only the boot stage hands a boot info on, to the runtime stage */
+    if (platform_atlantis_is_bootrom()) {
+        return 0;
+    }
+
+    boot_info = (struct boot_info){
+        .magic = BOOT_INFO_MAGIC,
+        .size = sizeof(boot_info),
+        .version = BOOT_INFO_VERSION,
+        .options = 0,                /* options is not in the boot settings yet. */
+        .mtimer_frequency = 6250000, /* Default to 6.25 MHz for now. */
+        .lsio_frequency =
+            (uint32_t)uart_clock_frequency(boot_settings.frequency, is_haps()),
+        /* cpl_cluster_fuse and cpl_reset_vector are not in boot settings table yet */
+        .flags = 0,
+    };
+
+    return (uintptr_t)&boot_info;
 }
 
 static uint32_t get_boot_cause(void)

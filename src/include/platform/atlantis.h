@@ -24,10 +24,10 @@ const char *platform_atlantis_boot_mode_name(void);
 const char *platform_atlantis_boot_cause_name(void);
 
 /*
- * Address of the struct settings_table_init to hand to the next stage in a1,
+ * Address of the struct boot_info to hand to the next stage in a1,
  * 0 when this stage does not provide one.
  */
-uintptr_t platform_atlantis_boot_settings(void);
+uintptr_t platform_atlantis_boot_info(void);
 
 const char *platform_atlantis_platform_name(void);
 #endif /* __PLATFORM_ATLANTIS_H__ */
