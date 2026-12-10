@@ -136,7 +136,7 @@ Or run clang-format by hand, using the version given in
 `.pre-commit-config.yaml`:
 
 ```sh
-git ls-files -z -- '*.c' '*.h' ':!lib/libfdt' | xargs -0 clang-format -i
+git ls-files -z -- '*.c' '*.h' ':!lib/libfdt' ':!lib/compiler-rt' | xargs -0 clang-format -i
 ```
 
 ## License

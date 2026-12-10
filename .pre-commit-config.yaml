@@ -18,4 +18,4 @@ repos:
     hooks:
       - id: clang-format
         files: \.(h|c)$
-        exclude: ^lib/libfdt/
+        exclude: ^lib/(libfdt|compiler-rt)/
