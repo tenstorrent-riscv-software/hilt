@@ -120,6 +120,52 @@ To boot a different RCPU boot ROM image, set `BOOTROM` to a raw binary:
 BOOTROM=/path/to/bootrom.bin tests/target/run-qemu-boot.sh
 ```
 
+## Boot settings
+
+The boot settings are a small struct in the HILT image that holds the settings
+HILT starts with. HILT reads these from the struct at runtime and does not
+depend on compile time options, so they can be read and changed in a built
+image without rebuilding HILT.
+
+The struct sits at a fixed offset, `0x400` from the start of the image, and
+`0x100` bytes are reserved for it. The `platform`, `baud` and `frequency`
+meson options set the values a freshly built image holds.
+
+The layout is `struct boot_settings` in
+[src/include/platform/boot_settings.h](src/include/platform/boot_settings.h).
+
+| Offset | Size | Member             | Description                                   |
+|--------|------|--------------------|-----------------------------------------------|
+| `0x00` | 4    | `magic`            | `0x54455342`, the ASCII string `BSET`         |
+| `0x04` | 2    | `size`             | Size of the boot settings in bytes            |
+| `0x06` | 2    | `version`          | Version of the layout, currently `1`          |
+| `0x08` | 4    | `flags`            | Which members the user has set                |
+| `0x0C` | 1    | `platform`         | `1` EVB (and QEMU), `2` SLT, `3` HAPS boot model, `4` HAPS PCIe model |
+| `0x0D` | 1    | reserved           | Zero                                          |
+| `0x0E` | 2    | `options`          | Bitmask of boot options, `BOOT_OPTIONS_*`     |
+| `0x10` | 4    | `baud`             | Console baud rate                             |
+| `0x14` | 4    | `frequency`        | External ref clock frequency in Hz            |
+| `0x18` | 8    | `cpl_cluster_fuse` | The CPL's cluster fuse word                   |
+| `0x20` | 8    | `cpl_reset_vector` | Where the Ascalon cores start                 |
+
+A set bit in `flags` means the user set that member. A clear bit means the
+member holds the default the image was built with. `flags` is zero in a
+freshly built image. `options` has no bit in `flags`.
+
+The bits of `options` are the `BOOT_OPTIONS_*` in
+[src/include/boot_options.h](src/include/boot_options.h).
+
+| Bit | Option                         | When set                               |
+|-----|--------------------------------|----------------------------------------|
+| 0   | `BOOT_OPTIONS_SRAM_BOOT`       | Ascalon boots from SRAM instead of DDR |
+| 1   | `BOOT_OPTIONS_NO_DDR_TRAINING` | DDR training is not run                |
+| 2   | `BOOT_OPTIONS_NO_WATCHDOG`     | The watchdogs are not started          |
+
+The boot options are not implemented in HILT yet.
+
+A member never moves or changes meaning. A new member is added at the end with
+the next free flag.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for information on how to contribute to this project.
