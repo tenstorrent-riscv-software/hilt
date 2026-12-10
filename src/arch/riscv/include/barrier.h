@@ -9,11 +9,11 @@
 #ifndef __ASSEMBLER__
 
 /* Bits of the fence predecessor/successor sets, as encoded in the instruction. */
-enum riscv_fence_set {
-    FENCE_W = 1 << 0,
-    FENCE_R = 1 << 1,
-    FENCE_O = 1 << 2,
-    FENCE_I = 1 << 3,
+enum riscv_fence_set : unsigned int {
+    FENCE_W = 1U << 0,
+    FENCE_R = 1U << 1,
+    FENCE_O = 1U << 2,
+    FENCE_I = 1U << 3,
     FENCE_RW = FENCE_R | FENCE_W,
     FENCE_IORW = FENCE_I | FENCE_O | FENCE_RW,
 };
