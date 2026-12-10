@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <timer.h>
 #include <types.h>
+#include <util.h>
 
 #define SD_CMD_GO_IDLE_STATE       0
 #define SD_CMD_ALL_SEND_CID        2
@@ -26,14 +27,14 @@
 #define SD_ACMD_SD_SEND_OP_COND    41
 
 /* CMD8: 2.7-3.6V supply and a pattern for the card to echo back */
-#define SD_IF_COND_VHS_3V3       (1U << 8)
+#define SD_IF_COND_VHS_3V3       BIT(8)
 #define SD_IF_COND_CHECK_PATTERN 0xaaU
 #define SD_IF_COND_MASK          0xfffU
 
 #define SD_OCR_VDD_3V2_3V4   (3U << 20)
-#define SD_OCR_CCS           (1U << 30) /* card capacity status */
-#define SD_OCR_HCS           (1U << 30) /* host supports high capacity */
-#define SD_OCR_POWER_UP_DONE (1U << 31)
+#define SD_OCR_CCS           BIT(30) /* card capacity status */
+#define SD_OCR_HCS           BIT(30) /* host supports high capacity */
+#define SD_OCR_POWER_UP_DONE BIT(31)
 
 #define SD_BUS_WIDTH_4BIT 2U
 
@@ -94,7 +95,7 @@ static uint32_t sd_resp_bits(const uint32_t *resp, unsigned int start, unsigned 
         val |= resp[word - 1] << (32 - shift);
     }
     if (len < 32) {
-        val &= (1U << len) - 1;
+        val &= BIT(len) - 1;
     }
     return val;
 }

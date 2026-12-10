@@ -13,11 +13,12 @@
 #include <mmio.h>
 #include <timer.h>
 #include <types.h>
+#include <util.h>
 
 #define UART_DW_USR 0x7cu /* DW UART status register   */
 #define UART_DW_DLF 0xc0u /* DW divisor latch fraction */
 
-#define UART_DW_USR_BUSY (1U << 0) /* DW UART busy */
+#define UART_DW_USR_BUSY BIT(0) /* DW UART busy */
 
 static int wait_busy(unsigned long base)
 {

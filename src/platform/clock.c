@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <timer.h>
 #include <types.h>
+#include <util.h>
 
 /* A set bit opens the gate, i.e. the clock runs. */
 static void clock_set_cg_enable(uintptr_t addr, uint32_t mask, bool enable)
@@ -118,7 +119,7 @@ static const struct pll_dividers pcie_pll_dividers = {
 };
 
 /* PLL config register */
-#define PLL_CFG_BYPASS          (1U << 1)
+#define PLL_CFG_BYPASS          BIT(1)
 #define PLL_CFG_REF_DIV_SHIFT   2
 #define PLL_CFG_REF_DIV_MASK    (0x3fU << PLL_CFG_REF_DIV_SHIFT)
 #define PLL_CFG_POST_DIV1_SHIFT 8
@@ -127,10 +128,10 @@ static const struct pll_dividers pcie_pll_dividers = {
 #define PLL_CFG_POST_DIV2_MASK  (0x7U << PLL_CFG_POST_DIV2_SHIFT)
 #define PLL_CFG_FB_DIV_SHIFT    14
 #define PLL_CFG_FB_DIV_MASK     (0xfffU << PLL_CFG_FB_DIV_SHIFT)
-#define PLL_CFG_LOCK            (1U << 31)
+#define PLL_CFG_LOCK            BIT(31)
 
 /* PLL enable register */
-#define PLL_EN_PLL_EN (1U << 0) /* 1: PLL is powered on */
+#define PLL_EN_PLL_EN BIT(0) /* 1: PLL is powered on */
 
 #define PLL_LOCK_TIMEOUT_US 100000
 

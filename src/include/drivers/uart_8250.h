@@ -7,6 +7,7 @@
 #define __DRIVERS_UART_8250_H__
 
 #include <types.h>
+#include <util.h>
 
 /* Register stride in bytes: the 8250 registers are byte wide, but the
  * instances we drive place them on 32-bit boundaries. */
@@ -22,37 +23,37 @@
 #define UART_BRDL UART_REG(0) /* baud rate divisor (low), when LCR.DLAB=1 */
 #define UART_BRDH UART_REG(1) /* baud rate divisor (high), when LCR.DLAB=1 */
 
-#define UART_FCR_FE     (1U << 0) /* FIFO Enable */
-#define UART_FCR_RFR    (1U << 1) /* RCVR FIFO Reset */
-#define UART_FCR_XFR    (1U << 2) /* XMIT FIFO Reset */
-#define UART_FCR_DMS    (1U << 3) /* DMA Mode Select */
+#define UART_FCR_FE     BIT(0)    /* FIFO Enable */
+#define UART_FCR_RFR    BIT(1)    /* RCVR FIFO Reset */
+#define UART_FCR_XFR    BIT(2)    /* XMIT FIFO Reset */
+#define UART_FCR_DMS    BIT(3)    /* DMA Mode Select */
 #define UART_FCR_FTL_1  (0U << 6) /* 1 byte fifo trigger levels   */
-#define UART_FCR_FTL_4  (1U << 6) /* 4 bytes fifo trigger levels  */
+#define UART_FCR_FTL_4  BIT(6)    /* 4 bytes fifo trigger levels  */
 #define UART_FCR_FTL_8  (2U << 6) /* 8 bytes fifo trigger levels  */
 #define UART_FCR_FTL_14 (3U << 6) /* 14 bytes fifo trigger levels */
 
 #define UART_LCR_CS5   (0U << 0) /* 5 bits data size */
-#define UART_LCR_CS6   (1U << 0) /* 6 bits data size */
+#define UART_LCR_CS6   BIT(0)    /* 6 bits data size */
 #define UART_LCR_CS7   (2U << 0) /* 7 bits data size */
 #define UART_LCR_CS8   (3U << 0) /* 8 bits data size */
 #define UART_LCR_1_STB (0U << 2) /* 1 stop bit  */
-#define UART_LCR_2_STB (1U << 2) /* 2 stop bits */
+#define UART_LCR_2_STB BIT(2)    /* 2 stop bits */
 #define UART_LCR_PDIS  (0U << 3) /* Parity disable */
-#define UART_LCR_PEN   (1U << 3) /* Parity enable  */
-#define UART_LCR_EPS   (1U << 4) /* Even parity select  */
-#define UART_LCR_SP    (1U << 5) /* Stick parity select */
-#define UART_LCR_SBRK  (1U << 6) /* Break control bit   */
-#define UART_LCR_DLAB  (1U << 7) /* Divisor latch access enable */
+#define UART_LCR_PEN   BIT(3)    /* Parity enable  */
+#define UART_LCR_EPS   BIT(4)    /* Even parity select  */
+#define UART_LCR_SP    BIT(5)    /* Stick parity select */
+#define UART_LCR_SBRK  BIT(6)    /* Break control bit   */
+#define UART_LCR_DLAB  BIT(7)    /* Divisor latch access enable */
 
-#define UART_MCR_DTR  (1U << 0) /* DTR output */
-#define UART_MCR_RTS  (1U << 1) /* RTS output */
-#define UART_MCR_OUT1 (1U << 2) /* Output #1  */
-#define UART_MCR_OUT2 (1U << 3) /* Output #2  */
-#define UART_MCR_LOOP (1U << 4) /* Loop back  */
-#define UART_MCR_AFCE (1U << 5) /* Auto flow control enable */
+#define UART_MCR_DTR  BIT(0) /* DTR output */
+#define UART_MCR_RTS  BIT(1) /* RTS output */
+#define UART_MCR_OUT1 BIT(2) /* Output #1  */
+#define UART_MCR_OUT2 BIT(3) /* Output #2  */
+#define UART_MCR_LOOP BIT(4) /* Loop back  */
+#define UART_MCR_AFCE BIT(5) /* Auto flow control enable */
 
-#define UART_LSR_THRE (1U << 5) /* Transmitter holding register empty */
-#define UART_LSR_TEMT (1U << 6) /* Transmitter empty */
+#define UART_LSR_THRE BIT(5) /* Transmitter holding register empty */
+#define UART_LSR_TEMT BIT(6) /* Transmitter empty */
 
 /* Bound on every register poll in the 8250-family drivers */
 #define UART_POLL_TIMEOUT_US 100000

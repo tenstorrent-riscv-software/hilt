@@ -12,6 +12,7 @@
 #pragma once
 
 #include <types.h>
+#include <util.h>
 
 #define SIMG_MAGIC       0x2000006fu /* RISC-V "j .+0x200" boot trampoline */
 #define SIMG_FORMAT_V1   0x0001u
@@ -21,7 +22,7 @@
 #define SIMG_SIGNATURE_SIZE 384u
 #define SIMG_HASH_SIZE      32u /* SHA-256 */
 
-#define SIMG_FLAG_REVOCATION_PRESENT (1u << 1)
+#define SIMG_FLAG_REVOCATION_PRESENT BIT(1)
 #define SIMG_FLAGS_VALID_MASK        SIMG_FLAG_REVOCATION_PRESENT
 
 enum simg_domain {

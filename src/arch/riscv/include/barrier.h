@@ -6,14 +6,16 @@
 #ifndef __BARRIER_H__
 #define __BARRIER_H__
 
+#include <util.h>
+
 #ifndef __ASSEMBLER__
 
 /* Bits of the fence predecessor/successor sets, as encoded in the instruction. */
 enum riscv_fence_set : unsigned int {
-    FENCE_W = 1U << 0,
-    FENCE_R = 1U << 1,
-    FENCE_O = 1U << 2,
-    FENCE_I = 1U << 3,
+    FENCE_W = BIT(0),
+    FENCE_R = BIT(1),
+    FENCE_O = BIT(2),
+    FENCE_I = BIT(3),
     FENCE_RW = FENCE_R | FENCE_W,
     FENCE_IORW = FENCE_I | FENCE_O | FENCE_RW,
 };

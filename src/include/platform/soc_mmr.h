@@ -10,6 +10,7 @@
 
 #include <mmio.h>
 #include <types.h>
+#include <util.h>
 
 /* clang-format off */
 #define MMR_SOC_PLL_RCPU_CFG             0x000
@@ -20,82 +21,82 @@
  * MMR_SOC_RCPU_DIV_CFG. This allows a generic function for setting the PLL mux.
  */
 #define MMR_SOC_NOCC_CLK_CFG             0x008
-#define   SOC_CFG_CLK_SEL             (1U << 0) /* 0: oscillator, 1: PLL */
+#define   SOC_CFG_CLK_SEL             BIT(0) /* 0: oscillator, 1: PLL */
 #define   SOC_NOCC_CLK_CFG_DIV4_SHIFT 5
 #define   SOC_NOCC_CLK_CFG_DIV4_MASK  (0xfU << SOC_NOCC_CLK_CFG_DIV4_SHIFT)
 #define MMR_SOC_RCPU_DIV_CFG             0x00C
 /* reserved 0x10 */
 #define MMR_SOC_RCPU_BLK_CG              0x014
-#define   SOC_RCPU_BLK_CG_DMA0           (1U << 0)
-#define   SOC_RCPU_BLK_CG_DMA1           (1U << 1)
-#define   SOC_RCPU_BLK_CG_WDT0           (1U << 2)
-#define   SOC_RCPU_BLK_CG_WDT1           (1U << 3)
-#define   SOC_RCPU_BLK_CG_TMR            (1U << 4)
-#define   SOC_RCPU_BLK_CG_PVTC           (1U << 12)
-#define   SOC_RCPU_BLK_CG_PMU            (1U << 13)
-#define   SOC_RCPU_BLK_CG_IPC            (1U << 14)
-#define   SOC_RCPU_BLK_CG_SPACC          (1U << 26)
-#define   SOC_RCPU_BLK_CG_OTP            (1U << 28)
-#define   SOC_RCPU_BLK_CG_TRNG           (1U << 29)
-#define   SOC_RCPU_BLK_CG_CRC            (1U << 30)
+#define   SOC_RCPU_BLK_CG_DMA0           BIT(0)
+#define   SOC_RCPU_BLK_CG_DMA1           BIT(1)
+#define   SOC_RCPU_BLK_CG_WDT0           BIT(2)
+#define   SOC_RCPU_BLK_CG_WDT1           BIT(3)
+#define   SOC_RCPU_BLK_CG_TMR            BIT(4)
+#define   SOC_RCPU_BLK_CG_PVTC           BIT(12)
+#define   SOC_RCPU_BLK_CG_PMU            BIT(13)
+#define   SOC_RCPU_BLK_CG_IPC            BIT(14)
+#define   SOC_RCPU_BLK_CG_SPACC          BIT(26)
+#define   SOC_RCPU_BLK_CG_OTP            BIT(28)
+#define   SOC_RCPU_BLK_CG_TRNG           BIT(29)
+#define   SOC_RCPU_BLK_CG_CRC            BIT(30)
 #define   SOC_RCPU_BLK_CG_ALL            0x7400701fU
 #define MMR_SOC_LSIO_BLK_CG              0x018
-#define   SOC_LSIO_BLK_CG_QSPI           (1U << 0)
-#define   SOC_LSIO_BLK_CG_I2C0           (1U << 1)
-#define   SOC_LSIO_BLK_CG_I2C1           (1U << 2)
-#define   SOC_LSIO_BLK_CG_I2C2           (1U << 3)
-#define   SOC_LSIO_BLK_CG_I2C3           (1U << 4)
-#define   SOC_LSIO_BLK_CG_I2C4           (1U << 5)
-#define   SOC_LSIO_BLK_CG_UART0          (1U << 6)
-#define   SOC_LSIO_BLK_CG_UART1          (1U << 7)
-#define   SOC_LSIO_BLK_CG_UART2          (1U << 8)
-#define   SOC_LSIO_BLK_CG_UART3          (1U << 9)
-#define   SOC_LSIO_BLK_CG_UART4          (1U << 10)
-#define   SOC_LSIO_BLK_CG_SPI0           (1U << 11)
-#define   SOC_LSIO_BLK_CG_SPI1           (1U << 12)
-#define   SOC_LSIO_BLK_CG_SPI2           (1U << 13)
-#define   SOC_LSIO_BLK_CG_SPI3           (1U << 14)
-#define   SOC_LSIO_BLK_CG_GPIO           (1U << 15)
-#define   SOC_LSIO_BLK_CG_CAN0           (1U << 17)
-#define   SOC_LSIO_BLK_CG_CAN1           (1U << 18)
-#define   SOC_LSIO_BLK_CG_I2S0           (1U << 19)
-#define   SOC_LSIO_BLK_CG_I2S1           (1U << 20)
+#define   SOC_LSIO_BLK_CG_QSPI           BIT(0)
+#define   SOC_LSIO_BLK_CG_I2C0           BIT(1)
+#define   SOC_LSIO_BLK_CG_I2C1           BIT(2)
+#define   SOC_LSIO_BLK_CG_I2C2           BIT(3)
+#define   SOC_LSIO_BLK_CG_I2C3           BIT(4)
+#define   SOC_LSIO_BLK_CG_I2C4           BIT(5)
+#define   SOC_LSIO_BLK_CG_UART0          BIT(6)
+#define   SOC_LSIO_BLK_CG_UART1          BIT(7)
+#define   SOC_LSIO_BLK_CG_UART2          BIT(8)
+#define   SOC_LSIO_BLK_CG_UART3          BIT(9)
+#define   SOC_LSIO_BLK_CG_UART4          BIT(10)
+#define   SOC_LSIO_BLK_CG_SPI0           BIT(11)
+#define   SOC_LSIO_BLK_CG_SPI1           BIT(12)
+#define   SOC_LSIO_BLK_CG_SPI2           BIT(13)
+#define   SOC_LSIO_BLK_CG_SPI3           BIT(14)
+#define   SOC_LSIO_BLK_CG_GPIO           BIT(15)
+#define   SOC_LSIO_BLK_CG_CAN0           BIT(17)
+#define   SOC_LSIO_BLK_CG_CAN1           BIT(18)
+#define   SOC_LSIO_BLK_CG_I2S0           BIT(19)
+#define   SOC_LSIO_BLK_CG_I2S1           BIT(20)
 #define   SOC_LSIO_BLK_CG_ALL            0x001effffU
 #define MMR_SOC_RCPU_BLK_RST             0x01C
-#define   SOC_RCPU_BLK_RST_DMA0          (1U << 0)
-#define   SOC_RCPU_BLK_RST_DMA1          (1U << 1)
-#define   SOC_RCPU_BLK_RST_WDT0          (1U << 2)
-#define   SOC_RCPU_BLK_RST_WDT1          (1U << 3)
-#define   SOC_RCPU_BLK_RST_TMR           (1U << 4)
-#define   SOC_RCPU_BLK_RST_PVTC          (1U << 12)
-#define   SOC_RCPU_BLK_RST_PMU           (1U << 13)
-#define   SOC_RCPU_BLK_RST_IPC           (1U << 14)
-#define   SOC_RCPU_BLK_RST_SPACC         (1U << 26)
-#define   SOC_RCPU_BLK_RST_OTP           (1U << 28)
-#define   SOC_RCPU_BLK_RST_TRNG          (1U << 29)
-#define   SOC_RCPU_BLK_RST_CRC           (1U << 30)
+#define   SOC_RCPU_BLK_RST_DMA0          BIT(0)
+#define   SOC_RCPU_BLK_RST_DMA1          BIT(1)
+#define   SOC_RCPU_BLK_RST_WDT0          BIT(2)
+#define   SOC_RCPU_BLK_RST_WDT1          BIT(3)
+#define   SOC_RCPU_BLK_RST_TMR           BIT(4)
+#define   SOC_RCPU_BLK_RST_PVTC          BIT(12)
+#define   SOC_RCPU_BLK_RST_PMU           BIT(13)
+#define   SOC_RCPU_BLK_RST_IPC           BIT(14)
+#define   SOC_RCPU_BLK_RST_SPACC         BIT(26)
+#define   SOC_RCPU_BLK_RST_OTP           BIT(28)
+#define   SOC_RCPU_BLK_RST_TRNG          BIT(29)
+#define   SOC_RCPU_BLK_RST_CRC           BIT(30)
 #define   SOC_RCPU_BLK_RST_ALL           0x7400701fU
 #define MMR_SOC_LSIO_BLK_RST             0x020
-#define   SOC_LSIO_BLK_RST_QSPI          (1U << 0)
-#define   SOC_LSIO_BLK_RST_I2C0          (1U << 1)
-#define   SOC_LSIO_BLK_RST_I2C1          (1U << 2)
-#define   SOC_LSIO_BLK_RST_I2C2          (1U << 3)
-#define   SOC_LSIO_BLK_RST_I2C3          (1U << 4)
-#define   SOC_LSIO_BLK_RST_I2C4          (1U << 5)
-#define   SOC_LSIO_BLK_RST_UART0         (1U << 6)
-#define   SOC_LSIO_BLK_RST_UART1         (1U << 7)
-#define   SOC_LSIO_BLK_RST_UART2         (1U << 8)
-#define   SOC_LSIO_BLK_RST_UART3         (1U << 9)
-#define   SOC_LSIO_BLK_RST_UART4         (1U << 10)
-#define   SOC_LSIO_BLK_RST_SPI0          (1U << 11)
-#define   SOC_LSIO_BLK_RST_SPI1          (1U << 12)
-#define   SOC_LSIO_BLK_RST_SPI2          (1U << 13)
-#define   SOC_LSIO_BLK_RST_SPI3          (1U << 14)
-#define   SOC_LSIO_BLK_RST_GPIO          (1U << 15)
-#define   SOC_LSIO_BLK_RST_CAN0          (1U << 17)
-#define   SOC_LSIO_BLK_RST_CAN1          (1U << 18)
-#define   SOC_LSIO_BLK_RST_I2S0          (1U << 19)
-#define   SOC_LSIO_BLK_RST_I2S1          (1U << 20)
+#define   SOC_LSIO_BLK_RST_QSPI          BIT(0)
+#define   SOC_LSIO_BLK_RST_I2C0          BIT(1)
+#define   SOC_LSIO_BLK_RST_I2C1          BIT(2)
+#define   SOC_LSIO_BLK_RST_I2C2          BIT(3)
+#define   SOC_LSIO_BLK_RST_I2C3          BIT(4)
+#define   SOC_LSIO_BLK_RST_I2C4          BIT(5)
+#define   SOC_LSIO_BLK_RST_UART0         BIT(6)
+#define   SOC_LSIO_BLK_RST_UART1         BIT(7)
+#define   SOC_LSIO_BLK_RST_UART2         BIT(8)
+#define   SOC_LSIO_BLK_RST_UART3         BIT(9)
+#define   SOC_LSIO_BLK_RST_UART4         BIT(10)
+#define   SOC_LSIO_BLK_RST_SPI0          BIT(11)
+#define   SOC_LSIO_BLK_RST_SPI1          BIT(12)
+#define   SOC_LSIO_BLK_RST_SPI2          BIT(13)
+#define   SOC_LSIO_BLK_RST_SPI3          BIT(14)
+#define   SOC_LSIO_BLK_RST_GPIO          BIT(15)
+#define   SOC_LSIO_BLK_RST_CAN0          BIT(17)
+#define   SOC_LSIO_BLK_RST_CAN1          BIT(18)
+#define   SOC_LSIO_BLK_RST_I2S0          BIT(19)
+#define   SOC_LSIO_BLK_RST_I2S1          BIT(20)
 #define   SOC_LSIO_BLK_RST_ALL           0x001effffU
 #define MMR_SOC_GLOBAL_SOFT_RST          0x024
 #define MMR_SOC_RCPU_BOOT_ADDR           0x028
@@ -179,27 +180,27 @@
 #define MMR_SOC_PLL_I2S_CFG              0x1F4
 #define MMR_SOC_I2S_DIV_CFG              0x1F8
 #define MMR_SOC_BUS_CG                   0x1FC
-#define   SOC_BUS_CG_NOCC                (1U << 0)
-#define   SOC_BUS_CG_PCIE                (1U << 1)
-#define   SOC_BUS_CG_MM                  (1U << 2)
-#define   SOC_BUS_CG_HSIO                (1U << 3)
-#define   SOC_BUS_CG_DDRC0               (1U << 4)
-#define   SOC_BUS_CG_DDRC1               (1U << 5)
-#define   SOC_BUS_CG_MM_BUS1             (1U << 6)
-#define   SOC_BUS_CG_I2S                 (1U << 8)
+#define   SOC_BUS_CG_NOCC                BIT(0)
+#define   SOC_BUS_CG_PCIE                BIT(1)
+#define   SOC_BUS_CG_MM                  BIT(2)
+#define   SOC_BUS_CG_HSIO                BIT(3)
+#define   SOC_BUS_CG_DDRC0               BIT(4)
+#define   SOC_BUS_CG_DDRC1               BIT(5)
+#define   SOC_BUS_CG_MM_BUS1             BIT(6)
+#define   SOC_BUS_CG_I2S                 BIT(8)
 #define MMR_SOC_BUS_RSTN                 0x200
-#define   SOC_BUS_RSTN_NOCC_CLK          (1U << 0)
-#define   SOC_BUS_RSTN_PCIE_CLK          (1U << 1)
-#define   SOC_BUS_RSTN_MM_CLK            (1U << 2)
-#define   SOC_BUS_RSTN_HSIO_CLK          (1U << 3)
-#define   SOC_BUS_RSTN_DDRC0_CLK         (1U << 4)
-#define   SOC_BUS_RSTN_DDRC1_CLK         (1U << 5)
-#define   SOC_BUS_RSTN_NOCC_CLK_STATUS   (1U << 16)
-#define   SOC_BUS_RSTN_PCIE_CLK_STATUS   (1U << 17)
-#define   SOC_BUS_RSTN_MM_CLK_STATUS     (1U << 18)
-#define   SOC_BUS_RSTN_HSIO_CLK_STATUS   (1U << 19)
-#define   SOC_BUS_RSTN_DDRC0_CLK_STATUS  (1U << 20)
-#define   SOC_BUS_RSTN_DDRC1_CLK_STATUS  (1U << 21)
+#define   SOC_BUS_RSTN_NOCC_CLK          BIT(0)
+#define   SOC_BUS_RSTN_PCIE_CLK          BIT(1)
+#define   SOC_BUS_RSTN_MM_CLK            BIT(2)
+#define   SOC_BUS_RSTN_HSIO_CLK          BIT(3)
+#define   SOC_BUS_RSTN_DDRC0_CLK         BIT(4)
+#define   SOC_BUS_RSTN_DDRC1_CLK         BIT(5)
+#define   SOC_BUS_RSTN_NOCC_CLK_STATUS   BIT(16)
+#define   SOC_BUS_RSTN_PCIE_CLK_STATUS   BIT(17)
+#define   SOC_BUS_RSTN_MM_CLK_STATUS     BIT(18)
+#define   SOC_BUS_RSTN_HSIO_CLK_STATUS   BIT(19)
+#define   SOC_BUS_RSTN_DDRC0_CLK_STATUS  BIT(20)
+#define   SOC_BUS_RSTN_DDRC1_CLK_STATUS  BIT(21)
 #define MMR_SOC_I2S_PLL_TEST_CFG         0x204
 #define MMR_SOC_I2S_PLL_SKEW_CFG         0x208
 #define MMR_SOC_RCPU_PLL_TEST_CFG        0x20C
@@ -235,7 +236,7 @@
 #define MMR_SOC_LSIO_PMU_STATUS_1        0x2B4
 /* reserved 0x2B8-0x2FC */
 #define MMR_SOC_APLIC_BLK_RST            0x300
-#define   SOC_APLIC_BLK_RST_APLIC        (1U << 0)
+#define   SOC_APLIC_BLK_RST_APLIC        BIT(0)
 /* reserved 0x304-0x3FC */
 #define MMR_SOC_DFD_TOP_CTRL             0x400
 #define MMR_SOC_DFD_TOP_ASC_OCC          0x404
@@ -245,30 +246,30 @@
 #define MMR_SOC_DFD_TOP_HSIO_IOMMU_OCC   0x414
 /* MM subsystem control block */
 #define MMR_MM_RSTN                      0x014
-#define   MM_RSTN_DSIO_VO                (1U << 0)
-#define   MM_RSTN_VPU_BUS                (1U << 1)
-#define   MM_RSTN_DSI                    (1U << 2)
-#define   MM_RSTN_HDMI                   (1U << 3)
-#define   MM_RSTN_GPU_CORE               (1U << 4)
-#define   MM_RSTN_HDMI_VO                (1U << 5)
-#define   MM_RSTN_VPU_CORE               (1U << 6)
+#define   MM_RSTN_DSIO_VO                BIT(0)
+#define   MM_RSTN_VPU_BUS                BIT(1)
+#define   MM_RSTN_DSI                    BIT(2)
+#define   MM_RSTN_HDMI                   BIT(3)
+#define   MM_RSTN_GPU_CORE               BIT(4)
+#define   MM_RSTN_HDMI_VO                BIT(5)
+#define   MM_RSTN_VPU_CORE               BIT(6)
 #define   MM_RSTN_ALL                    0x0000007fU
 /* HSIO subsystem control block */
 #define MMR_HSIO_BLK_RST                 0x00C
-#define   HSIO_BLK_RST_EMMC0             (1U << 0)
-#define   HSIO_BLK_RST_EMMC1             (1U << 1)
-#define   HSIO_BLK_RST_SDIO0             (1U << 2)
-#define   HSIO_BLK_RST_SDIO1             (1U << 3)
-#define   HSIO_BLK_RST_DMA0              (1U << 6)
-#define   HSIO_BLK_RST_DMA1              (1U << 7)
-#define   HSIO_BLK_RST_U2C0              (1U << 8)
-#define   HSIO_BLK_RST_U2C1              (1U << 9)
-#define   HSIO_BLK_RST_U3C0              (1U << 10)
-#define   HSIO_BLK_RST_U3C1              (1U << 11)
+#define   HSIO_BLK_RST_EMMC0             BIT(0)
+#define   HSIO_BLK_RST_EMMC1             BIT(1)
+#define   HSIO_BLK_RST_SDIO0             BIT(2)
+#define   HSIO_BLK_RST_SDIO1             BIT(3)
+#define   HSIO_BLK_RST_DMA0              BIT(6)
+#define   HSIO_BLK_RST_DMA1              BIT(7)
+#define   HSIO_BLK_RST_U2C0              BIT(8)
+#define   HSIO_BLK_RST_U2C1              BIT(9)
+#define   HSIO_BLK_RST_U3C0              BIT(10)
+#define   HSIO_BLK_RST_U3C1              BIT(11)
 #define   HSIO_BLK_RST_ALL               0x00000fcfU
 #define MMR_HSIO_GMAC_CRG_CFG            0x010
-#define   HSIO_GMAC_CRG_CFG_GMAC0_XRSTN  (1U << 0)
-#define   HSIO_GMAC_CRG_CFG_GMAC1_XRSTN  (1U << 1)
+#define   HSIO_GMAC_CRG_CFG_GMAC0_XRSTN  BIT(0)
+#define   HSIO_GMAC_CRG_CFG_GMAC1_XRSTN  BIT(1)
 #define   HSIO_GMAC_CRG_CFG_XRSTN_ALL    0x00000003U
 /* PCIe subsystem control block */
 #define MMR_PCIE_SUBS_RST_CTL            0x000
@@ -277,13 +278,13 @@
 #define   PCIE_SUBS_CG_CTL_ALL           0x0000ffffU
 /* MM subsystem control block */
 #define MMR_MM_CLK_GATE_CFG              0x008
-#define   MM_CLK_GATE_CFG_DSIO_VO        (1U << 0)
-#define   MM_CLK_GATE_CFG_VPU            (1U << 1)
-#define   MM_CLK_GATE_CFG_DSI            (1U << 2)
-#define   MM_CLK_GATE_CFG_HDMI           (1U << 3)
-#define   MM_CLK_GATE_CFG_DSICFG         (1U << 4)
-#define   MM_CLK_GATE_CFG_HDMI_VO        (1U << 5)
-#define   MM_CLK_GATE_CFG_GPU            (1U << 7)
+#define   MM_CLK_GATE_CFG_DSIO_VO        BIT(0)
+#define   MM_CLK_GATE_CFG_VPU            BIT(1)
+#define   MM_CLK_GATE_CFG_DSI            BIT(2)
+#define   MM_CLK_GATE_CFG_HDMI           BIT(3)
+#define   MM_CLK_GATE_CFG_DSICFG         BIT(4)
+#define   MM_CLK_GATE_CFG_HDMI_VO        BIT(5)
+#define   MM_CLK_GATE_CFG_GPU            BIT(7)
 #define   MM_CLK_GATE_CFG_ALL            0x000000bfU
 /* HSIO subsystem control block */
 #define MMR_HSIO_CLK_DIV_CFG             0x000
@@ -303,37 +304,37 @@
 #define   HSIO_CLK_DIV_CFG1_SDIO1_CC_SHIFT   0
 #define   HSIO_CLK_DIV_CFG1_SDIO1_CC_MASK    (0x3fU << HSIO_CLK_DIV_CFG1_SDIO1_CC_SHIFT)
 /* Card clock source, 0: the RTC divider, 1: the card clock divider off the PLL */
-#define   HSIO_CLK_DIV_CFG1_EMMC0_CC_CLK_SEL (1U << 6)
-#define   HSIO_CLK_DIV_CFG1_EMMC1_CC_CLK_SEL (1U << 7)
-#define   HSIO_CLK_DIV_CFG1_SDIO0_CC_CLK_SEL (1U << 8)
-#define   HSIO_CLK_DIV_CFG1_SDIO1_CC_CLK_SEL (1U << 9)
+#define   HSIO_CLK_DIV_CFG1_EMMC0_CC_CLK_SEL BIT(6)
+#define   HSIO_CLK_DIV_CFG1_EMMC1_CC_CLK_SEL BIT(7)
+#define   HSIO_CLK_DIV_CFG1_SDIO0_CC_CLK_SEL BIT(8)
+#define   HSIO_CLK_DIV_CFG1_SDIO1_CC_CLK_SEL BIT(9)
 #define MMR_HSIO_BLK_CG                  0x008
-#define   HSIO_BLK_CG_EMMC0              (1U << 0)
-#define   HSIO_BLK_CG_EMMC1              (1U << 1)
-#define   HSIO_BLK_CG_SDIO0              (1U << 2)
-#define   HSIO_BLK_CG_SDIO1              (1U << 3)
-#define   HSIO_BLK_CG_DMA0               (1U << 6)
-#define   HSIO_BLK_CG_DMA1               (1U << 7)
-#define   HSIO_BLK_CG_U2C0               (1U << 8)
-#define   HSIO_BLK_CG_U2C1               (1U << 9)
-#define   HSIO_BLK_CG_U3C0               (1U << 10)
-#define   HSIO_BLK_CG_U3C1               (1U << 11)
+#define   HSIO_BLK_CG_EMMC0              BIT(0)
+#define   HSIO_BLK_CG_EMMC1              BIT(1)
+#define   HSIO_BLK_CG_SDIO0              BIT(2)
+#define   HSIO_BLK_CG_SDIO1              BIT(3)
+#define   HSIO_BLK_CG_DMA0               BIT(6)
+#define   HSIO_BLK_CG_DMA1               BIT(7)
+#define   HSIO_BLK_CG_U2C0               BIT(8)
+#define   HSIO_BLK_CG_U2C1               BIT(9)
+#define   HSIO_BLK_CG_U3C0               BIT(10)
+#define   HSIO_BLK_CG_U3C1               BIT(11)
 #define   HSIO_BLK_CG_ALL                0x00000fcfU
 #define MMR_HSIO_GMAC_CRG_CFG            0x010
-#define   HSIO_GMAC_CRG_CFG_GMAC0_XCLK   (1U << 2)
-#define   HSIO_GMAC_CRG_CFG_GMAC1_XCLK   (1U << 3)
+#define   HSIO_GMAC_CRG_CFG_GMAC0_XCLK   BIT(2)
+#define   HSIO_GMAC_CRG_CFG_GMAC1_XCLK   BIT(3)
 #define   HSIO_GMAC_CRG_CFG_XCLK_ALL     0x0000000cU
 /* One for each SD host controller, all with the same layout */
 #define MMR_HSIO_EMMC0_SYS_CFG                0x040
 #define MMR_HSIO_EMMC1_SYS_CFG                0x044
 #define MMR_HSIO_SDIO0_SYS_CFG                0x048
 #define MMR_HSIO_SDIO1_SYS_CFG                0x04C
-#define   HSIO_SD_SYS_CFG_HOST_REG_VOL_STABLE (1U << 0)
-#define   HSIO_SD_SYS_CFG_INT_BCLK_STABLE     (1U << 1)
-#define   HSIO_SD_SYS_CFG_INT_ACLK_STABLE     (1U << 2)
-#define   HSIO_SD_SYS_CFG_INT_TMCLK_STABLE    (1U << 3)
-#define   HSIO_SD_SYS_CFG_CARD_DETECT_N       (1U << 4) /* 0: card present */
-#define   HSIO_SD_SYS_CFG_CARD_WRITE_PROT_N   (1U << 5) /* 1: not write protected */
+#define   HSIO_SD_SYS_CFG_HOST_REG_VOL_STABLE BIT(0)
+#define   HSIO_SD_SYS_CFG_INT_BCLK_STABLE     BIT(1)
+#define   HSIO_SD_SYS_CFG_INT_ACLK_STABLE     BIT(2)
+#define   HSIO_SD_SYS_CFG_INT_TMCLK_STABLE    BIT(3)
+#define   HSIO_SD_SYS_CFG_CARD_DETECT_N       BIT(4) /* 0: card present */
+#define   HSIO_SD_SYS_CFG_CARD_WRITE_PROT_N   BIT(5) /* 1: not write protected */
 /* clang-format on */
 
 #define SOC_MMR_BASE  0x40000000

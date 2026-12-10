@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <util.h>
 
 #include "image/simg.h"
 #include <crc32.h>
@@ -83,7 +84,7 @@ static void test_each_rule_rejects(void)
     CHECK(simg_validate_header(&hdr) == SIMG_ERR_DOMAIN);
 
     hdr = valid_header();
-    hdr.flags = 1u << 0;
+    hdr.flags = BIT(0);
     hdr.header_crc = simg_compute_header_crc(&hdr);
     CHECK(simg_validate_header(&hdr) == SIMG_ERR_FLAGS);
 

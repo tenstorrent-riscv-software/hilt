@@ -13,6 +13,7 @@
 #include <string.h>
 #include <timer.h>
 #include <types.h>
+#include <util.h>
 
 #define SDHCI_BLOCK_SIZE      0x04u /* 16 bit */
 #define SDHCI_BLOCK_COUNT     0x06u /* 16 bit */
@@ -32,31 +33,31 @@
 #define SDHCI_SIGNAL_ENABLE   0x38u /* which status bits raise the interrupt */
 #define SDHCI_HOST_VERSION    0xfeu /* 16 bit */
 
-#define SDHCI_TRANSFER_MODE_BLOCK_COUNT (1U << 1)
-#define SDHCI_TRANSFER_MODE_AUTO_CMD12  (1U << 2)
-#define SDHCI_TRANSFER_MODE_READ        (1U << 4)
-#define SDHCI_TRANSFER_MODE_MULTI       (1U << 5)
+#define SDHCI_TRANSFER_MODE_BLOCK_COUNT BIT(1)
+#define SDHCI_TRANSFER_MODE_AUTO_CMD12  BIT(2)
+#define SDHCI_TRANSFER_MODE_READ        BIT(4)
+#define SDHCI_TRANSFER_MODE_MULTI       BIT(5)
 
 #define SDHCI_COMMAND_RESP_NONE    (0U << 0)
-#define SDHCI_COMMAND_RESP_136     (1U << 0)
+#define SDHCI_COMMAND_RESP_136     BIT(0)
 #define SDHCI_COMMAND_RESP_48      (2U << 0)
 #define SDHCI_COMMAND_RESP_48_BUSY (3U << 0)
-#define SDHCI_COMMAND_CRC_CHECK    (1U << 3)
-#define SDHCI_COMMAND_INDEX_CHECK  (1U << 4)
-#define SDHCI_COMMAND_DATA         (1U << 5)
+#define SDHCI_COMMAND_CRC_CHECK    BIT(3)
+#define SDHCI_COMMAND_INDEX_CHECK  BIT(4)
+#define SDHCI_COMMAND_DATA         BIT(5)
 #define SDHCI_COMMAND_INDEX(i)     ((uint32_t)(i) << 8)
 
-#define SDHCI_PRESENT_STATE_CMD_INHIBIT (1U << 0)
-#define SDHCI_PRESENT_STATE_DAT_INHIBIT (1U << 1)
+#define SDHCI_PRESENT_STATE_CMD_INHIBIT BIT(0)
+#define SDHCI_PRESENT_STATE_DAT_INHIBIT BIT(1)
 
-#define SDHCI_HOST_CONTROL_4BIT (1U << 1)
+#define SDHCI_HOST_CONTROL_4BIT BIT(1)
 
-#define SDHCI_POWER_CONTROL_ON  (1U << 0)
+#define SDHCI_POWER_CONTROL_ON  BIT(0)
 #define SDHCI_POWER_CONTROL_3V3 (7U << 1)
 
-#define SDHCI_CLOCK_CONTROL_INT_EN     (1U << 0) /* internal clock enable */
-#define SDHCI_CLOCK_CONTROL_INT_STABLE (1U << 1)
-#define SDHCI_CLOCK_CONTROL_SD_EN      (1U << 2) /* drive the SD clock pin */
+#define SDHCI_CLOCK_CONTROL_INT_EN     BIT(0) /* internal clock enable */
+#define SDHCI_CLOCK_CONTROL_INT_STABLE BIT(1)
+#define SDHCI_CLOCK_CONTROL_SD_EN      BIT(2) /* drive the SD clock pin */
 /* 10 bit divider: bits 7:0 of it in 15:8, bits 9:8 in 7:6 */
 #define SDHCI_CLOCK_CONTROL_DIV(n) \
     ((((uint32_t)(n) & 0xffU) << 8) | ((((uint32_t)(n) >> 8) & 0x3U) << 6))
@@ -65,15 +66,15 @@
 /* Data timeout counter, the longest it goes: TMCLK * 2^27 */
 #define SDHCI_TIMEOUT_CONTROL_MAX 0xeU
 
-#define SDHCI_SOFTWARE_RESET_ALL (1U << 0)
-#define SDHCI_SOFTWARE_RESET_CMD (1U << 1)
-#define SDHCI_SOFTWARE_RESET_DAT (1U << 2)
+#define SDHCI_SOFTWARE_RESET_ALL BIT(0)
+#define SDHCI_SOFTWARE_RESET_CMD BIT(1)
+#define SDHCI_SOFTWARE_RESET_DAT BIT(2)
 
-#define SDHCI_INT_CMD_COMPLETE      (1U << 0)
-#define SDHCI_INT_TRANSFER_COMPLETE (1U << 1)
-#define SDHCI_INT_BUFFER_READ_READY (1U << 5)
-#define SDHCI_INT_ERROR             (1U << 15) /* any bit of 31:16 is set */
-#define SDHCI_INT_CMD_TIMEOUT       (1U << 16)
+#define SDHCI_INT_CMD_COMPLETE      BIT(0)
+#define SDHCI_INT_TRANSFER_COMPLETE BIT(1)
+#define SDHCI_INT_BUFFER_READ_READY BIT(5)
+#define SDHCI_INT_ERROR             BIT(15) /* any bit of 31:16 is set */
+#define SDHCI_INT_CMD_TIMEOUT       BIT(16)
 #define SDHCI_INT_ERROR_MASK        0xffff8000U
 #define SDHCI_INT_ALL               0xffffffffU
 

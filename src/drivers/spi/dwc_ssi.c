@@ -9,6 +9,7 @@
 #include <mmio.h>
 #include <timer.h>
 #include <types.h>
+#include <util.h>
 
 #define SSI_CTRLR0     0x00u /* control register 0 */
 #define SSI_CTRLR1     0x04u /* control register 1: frames to receive */
@@ -29,21 +30,21 @@
 
 #define SSI_CTRLR0_DFS(bits)    ((uint32_t)((bits) - 1) << 0) /* frame size */
 #define SSI_CTRLR0_FRF_SPI      (0U << 6)                     /* Motorola SPI */
-#define SSI_CTRLR0_SCPH         (1U << 8)                     /* clock phase */
-#define SSI_CTRLR0_SCPOL        (1U << 9)                     /* clock polarity */
+#define SSI_CTRLR0_SCPH         BIT(8)                        /* clock phase */
+#define SSI_CTRLR0_SCPOL        BIT(9)                        /* clock polarity */
 #define SSI_CTRLR0_TMOD_TX_RX   (0U << 10)
-#define SSI_CTRLR0_TMOD_TX_ONLY (1U << 10)
+#define SSI_CTRLR0_TMOD_TX_ONLY BIT(10)
 #define SSI_CTRLR0_TMOD_RX_ONLY (2U << 10)
 #define SSI_CTRLR0_TMOD_EEPROM  (3U << 10)
-#define SSI_CTRLR0_SSTE         (1U << 14) /* toggle slave select per frame */
+#define SSI_CTRLR0_SSTE         BIT(14)    /* toggle slave select per frame */
 #define SSI_CTRLR0_SPI_FRF_STD  (0U << 22) /* single lane */
-#define SSI_CTRLR0_SSI_IS_MST   (1U << 31)
+#define SSI_CTRLR0_SSI_IS_MST   BIT(31)
 
 #define SSI_CTRLR1_NDF(frames) ((uint32_t)((frames) - 1))
 
-#define SSI_SSIENR_EN (1U << 0)
+#define SSI_SSIENR_EN BIT(0)
 
-#define SSI_SER_SS0 (1U << 0)
+#define SSI_SER_SS0 BIT(0)
 
 #define SSI_BAUDR_MIN 2U
 #define SSI_BAUDR_MAX 65534U
@@ -52,11 +53,11 @@
 #define SSI_TXFTLR_TXFTHR(n) ((uint32_t)(n) << 16) /* transfer start level */
 #define SSI_RXFTLR_RFT(n)    ((uint32_t)(n))
 
-#define SSI_SR_BUSY (1U << 0)
-#define SSI_SR_TFNF (1U << 1) /* TX FIFO not full */
-#define SSI_SR_TFE  (1U << 2) /* TX FIFO empty */
-#define SSI_SR_RFNE (1U << 3) /* RX FIFO not empty */
-#define SSI_SR_RFF  (1U << 4) /* RX FIFO full */
+#define SSI_SR_BUSY BIT(0)
+#define SSI_SR_TFNF BIT(1) /* TX FIFO not full */
+#define SSI_SR_TFE  BIT(2) /* TX FIFO empty */
+#define SSI_SR_RFNE BIT(3) /* RX FIFO not empty */
+#define SSI_SR_RFF  BIT(4) /* RX FIFO full */
 
 #define SSI_SPI_CTRLR0_TRANS_TYPE_STD (0U << 0) /* instruction and address on one lane */
 #define SSI_SPI_CTRLR0_ADDR_L(bits)   ((uint32_t)((bits) / 4) << 2)

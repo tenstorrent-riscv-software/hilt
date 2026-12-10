@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <timer.h>
 #include <types.h>
+#include <util.h>
 
 #define SPI_NOR_OP_RDID    0x9fu /* read JEDEC id */
 #define SPI_NOR_OP_RDSR    0x05u /* read status register */
@@ -76,7 +77,7 @@ int spi_nor_init(struct spi_nor *nor, const struct dwc_ssi *ssi)
     if (id[2] < SPI_NOR_CAPACITY_MIN || id[2] > SPI_NOR_CAPACITY_MAX) {
         return -ENODEV;
     }
-    nor->size = 1u << id[2];
+    nor->size = BIT(id[2]);
 
     return 0;
 }
