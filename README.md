@@ -195,6 +195,48 @@ BOOT_OPTIONS_HSIO_BYPASS set.
 A member never moves or changes meaning. A new member is added at the end with
 the next free flag. The `version` should be incremented when new members are added.
 
+## Boot info
+
+When HILT hands off to the next stage firmware it passes the hart ID in `a0` and
+the address of a boot info struct in `a1`. The boot info tells the next stage
+how the system was booted: the values it cannot find out for itself, such as
+the clock rates HILT left running. The struct lives in HILT's RAM, so the next
+stage has to copy what it needs before it reuses that memory. The bootrom image
+does not pass a boot info, and `a1` is 0.
+
+The layout is `struct boot_info` in
+[src/include/boot_info.h](src/include/boot_info.h).
+
+| Offset | Size | Member             | Description                                   |
+|--------|------|--------------------|-----------------------------------------------|
+| `0x00` | 4    | `magic`            | `0x464E4942`, the ASCII string `BINF`         |
+| `0x04` | 2    | `size`             | Size of the boot info in bytes                |
+| `0x06` | 2    | `version`          | Minor version of the layout                   |
+| `0x08` | 2    | `options`          | Bitmask of boot options, `BOOT_OPTIONS_*`     |
+| `0x0A` | 1    | reserved           | Zero                                          |
+| `0x0B` | 1    | `platform`         | Platform type, as in the boot settings        |
+| `0x0C` | 4    | `flags`            | Which optional members hold a value           |
+| `0x10` | 4    | `mtimer_frequency` | Rate of the RCPU machine timer in Hz          |
+| `0x14` | 4    | `uart_frequency`   | Rate of the UART peripheral clock in Hz       |
+| `0x18` | 8    | `cpl_cluster_fuse` | Optional: the CPL's cluster fuse word         |
+| `0x20` | 8    | `cpl_reset_vector` | Optional: where the Ascalon cores start       |
+
+The `version` field contains the minor version of the layout. Software
+is able to understand a table with a greater version. Incompatible
+changes require a new magic number.
+
+An optional member holds a value only when its bit in `flags` is set
+(`BOOT_INFO_FLAGS_CPL_CLUSTER_FUSE` is bit 0, `BOOT_INFO_FLAGS_CPL_RESET_VECTOR`
+is bit 1). Otherwise it is zero and the next stage uses its own default.
+
+The bits of `options` are the same `BOOT_OPTIONS_*` as in the
+[boot settings](#boot-settings), which is where HILT copies them from.
+
+A member never moves or changes meaning. A new member is added at the end, and
+`size` tells the reader whether it is there. The `version` should be
+incremented when new members are added. The RCPU runtime firmware
+keeps its own copy of this struct, which has to stay in step with this one.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for information on how to contribute to this project.
