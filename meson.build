@@ -403,4 +403,16 @@ else
   )
 
   test('fit_stream', test_fit_stream)
+
+  # The same through the YMODEM receiver, as HILT receives a FIT over the UART
+  test_fit_stream_ymodem = executable(
+    'test_fit_stream_ymodem',
+    ['tests/host/test_fit_stream_ymodem.c', 'lib/ymodem/ymodem.c'],
+    include_directories: [hilt_inc, include_directories('lib/ymodem')],
+    c_args: ['-DENABLE_FDT'],
+    dependencies: libfdt_dep,
+    link_with: image_lib,
+  )
+
+  test('fit_stream_ymodem', test_fit_stream_ymodem)
 endif
