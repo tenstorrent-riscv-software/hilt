@@ -40,6 +40,7 @@ fit_sources = files('src/image/fit.c', 'src/image/fit_stream.c')
 block_sources = files('src/block/block.c', 'src/block/gpt.c')
 
 python = find_program('python3')
+objcopy = find_program('objcopy')
 bin2hex = files('tools/bin2hex.py')
 mksimg= files('tools/mksimg.py')
 mknor = files('tools/mknor.py')
@@ -62,6 +63,7 @@ libfdt_sources = files(
   'lib/libfdt/fdt_wip.c',
 )
 
+# Setup all project arguments first.
 if meson.is_cross_build()
   # ---- Firmware ----
   cc = meson.get_compiler('c')
@@ -91,7 +93,63 @@ if meson.is_cross_build()
   add_project_arguments(
     '-DBUILD_PLATFORM_' + get_option('platform').to_upper().underscorify(),
     language: 'c')
+endif
 
+# Now define the platform-fw.fit to be used by host tests and cross compiling.
+# It doesn't depend on HILT being built.
+platform_fw_option = get_option('platform-fw')
+if platform_fw_option != ''
+  platform_fw_fit = files(platform_fw_option)
+else
+  # Define the pieces needed for the platform-fw.fit.
+  cplfw = custom_target(
+    'cplfw_data.bin',
+    input: meson.current_source_dir() / 'src/arch/riscv/cplfw_data.bin',
+    output: 'cplfw_data.bin',
+    command: ['cp', '@INPUT0@', '@OUTPUT0@'],
+  )
+
+  # rcpu_runtime placeholder is different on host vs cross compiling
+  if meson.is_cross_build()
+    # Placeholder for the runtime stage: loops on a wfi
+    rcpu_runtime_elf = executable(
+      'rcpu_runtime-placeholder.elf',
+      'src/arch/riscv/runtime_placeholder.S',
+    )
+
+    rcpu_runtime = custom_target(
+      'rcpu_runtime-placeholder.bin',
+      input: rcpu_runtime_elf,
+      output: 'rcpu_runtime-placeholder.bin',
+      command: [objcopy, '-O', 'binary', '@INPUT@', '@OUTPUT@'],
+    )
+  else
+      rcpu_runtime = custom_target(
+        'rcpu_runtime-placeholder.bin',
+        output: 'rcpu_runtime-placeholder.bin',
+        command: [python, '-c', 'import sys; open(sys.argv[1], "wb").write(bytes(range(256)) * 4)', '@OUTPUT@'],
+      )
+  endif
+
+  # binman is only needed if the platform_fw.fit is not proided
+  binman = find_program('binman')
+  binman_dir = meson.current_build_dir() / 'platform-fw-binman'
+  platform_fw_fit = custom_target(
+    'platform-fw.fit',
+    input: ['tools/platform-fw-placeholder.dts', rcpu_runtime, cplfw],
+    output: 'platform-fw.fit',
+    command: [
+      'sh', '-ec',
+      'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -O . && cp platform-fw.fit "$4"',
+      'binman', binman_dir, binman.full_path(),
+      meson.current_source_dir() / 'tools/platform-fw-placeholder.dts',
+      meson.current_build_dir(),
+    ],
+    build_by_default: true,
+  )
+endif
+
+if meson.is_cross_build()
   picolibc = subproject(
     'picolibc',
     default_options: [
@@ -194,8 +252,6 @@ if meson.is_cross_build()
     build_info_c,
   ]
 
-  objcopy = find_program('objcopy')
-
   # The first stage bootloader image in sram image keeps the plain 'hilt' name.
   # The bootrom image is suffixed with _rom
   hilt_elf = {}
@@ -246,19 +302,6 @@ if meson.is_cross_build()
     build_by_default: true,
   )
 
-  # Placeholder for the runtime stage: loops on a wfi
-  rcpu_runtime_elf = executable(
-    'rcpu_runtime-placeholder.elf',
-    'src/arch/riscv/runtime_placeholder.S',
-  )
-
-  rcpu_runtime = custom_target(
-    'rcpu_runtime-placeholder.bin',
-    input: rcpu_runtime_elf,
-    output: 'rcpu_runtime-placeholder.bin',
-    command: [objcopy, '-O', 'binary', '@INPUT@', '@OUTPUT@'],
-  )
-
   # simg wrapped binary
   hilt_simg = custom_target(
     'hilt.simg',
@@ -267,36 +310,6 @@ if meson.is_cross_build()
     command: [python, '@INPUT0@', '@INPUT1@', '--patch-header', '-o', '@OUTPUT@'],
     build_by_default: true,
   )
-
-  cplfw = custom_target(
-    'cplfw_data.bin',
-    input: meson.current_source_dir() / 'src/arch/riscv/cplfw_data.bin',
-    output: 'cplfw_data.bin',
-    command: ['cp', '@INPUT0@', '@OUTPUT0@'],
-  )
-
-  platform_fw_option = get_option('platform-fw')
-  if platform_fw_option != ''
-    platform_fw_fit = files(platform_fw_option)
-  else
-    # binman is only needed if the platform_fw.fit is not proided
-    binman = find_program('binman')
-
-    binman_dir = meson.current_build_dir() / 'platform-fw-binman'
-    platform_fw_fit = custom_target(
-      'platform-fw.fit',
-      input: ['tools/platform-fw-placeholder.dts', rcpu_runtime, cplfw],
-      output: 'platform-fw.fit',
-      command: [
-        'sh', '-ec',
-        'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -O . && cp platform-fw.fit "$4"',
-        'binman', binman_dir, binman.full_path(),
-        meson.current_source_dir() / 'tools/platform-fw-placeholder.dts',
-        meson.current_build_dir(),
-      ],
-      build_by_default: true,
-    )
-  endif
 
   # Images placed in the NOR and SD card images
   nor_images = [hilt_simg, platform_fw_fit]
@@ -535,4 +548,22 @@ else
   )
 
   test('fit_stream_ymodem', test_fit_stream_ymodem)
+
+  test_platform_fw_fit = executable(
+    'test_platform_fw_fit',
+    'tests/host/test_platform_fw_fit.c',
+    include_directories: hilt_inc,
+    c_args: ['-DENABLE_FDT'],
+    dependencies: libfdt_dep,
+    link_with: image_lib,
+  )
+
+  test(
+    'platform_fw_fit',
+    test_platform_fw_fit,
+    args: [
+      platform_fw_fit,
+      files('src/arch/riscv/cplfw_data.bin'),
+    ],
+  )
 endif
