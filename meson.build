@@ -240,6 +240,7 @@ if meson.is_cross_build()
     'src/drivers/mmc/sdhci.c',
     'src/drivers/mmc/sd_card.c',
     'src/platform/atlantis.c',
+    'src/image/uart_boot.c',
     'src/platform/boot_settings.c',
     'src/platform/boot_info.c',
     'src/platform/reset.c',
@@ -265,7 +266,7 @@ if meson.is_cross_build()
       configuration: regions,
     )
 
-    # bootrom does use fdt or fits.
+    # bootrom does not use fdt or fits.
     enable_fdt = variant == 'sram'
 
     hilt_elf += {variant: executable(
@@ -275,7 +276,8 @@ if meson.is_cross_build()
       include_directories: hilt_inc,
       c_args: enable_fdt ? ['-DENABLE_FDT'] : [],
       # libfdt.a needs string functions from libc.a, so it links first.
-      dependencies: (enable_fdt ? [libfdt_dep] : []) + [libc_dep],
+      dependencies: (enable_fdt ? [libfdt_dep] : []) +
+                    [libymodem_dep, libc_dep],
       link_with: compiler_rt,
       link_args: [
         '-T' + linker_script.full_path(),
