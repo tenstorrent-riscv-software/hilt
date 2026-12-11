@@ -1,0 +1,22 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 Tenstorrent USA, Inc.
+ */
+
+#pragma once
+
+#include <types.h>
+
+/*
+ * Copy len bytes to dst a word at a time, where it can. The memcpy of a size
+ * optimised libc is a byte loop, which is slow for an image of many KB.
+ *
+ * Both dst and src have to be word aligned to get that. If either is not, this
+ * is a plain memcpy. When they are aligned, whole words are copied with 32-bit
+ * loads and stores, and only the 1 to 3 bytes after the last whole word are
+ * stored singly, so a len that is a multiple of 4 is only ever written with
+ * 32-bit stores.
+ *
+ * The regions must not overlap. Returns dst.
+ */
+void *memcopy32(void *dst, const void *src, size_t len);
