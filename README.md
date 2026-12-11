@@ -73,6 +73,44 @@ Build outputs are produced in the build/ directory:
 - `hilt-rom.bin` / `hilt-rom.elf` - bootrom image
 - `hilt-rom_h.hex` / `hilt-rom_l.hex` - bootrom memory files for HAPS
 
+### Version
+
+Every image carries a build banner that says which source it was built from:
+
+```
+TT-FW: hilt 89c317a (built Dec 11 2026 09:56:43, gcc 13.2.0)
+TT-FW: hilt 89c317a-dirty by Jane Doe (built Dec 11 2026 09:56:43, gcc 13.2.0)
+```
+
+- `TT-FW: ` is the prefix that the banner of firmware components start
+  with, so one search finds them all in an image or a console log. The
+  component name, `hilt`, follows it.
+- The version is the output of `git describe --always --dirty`: the nearest
+  annotated tag, the number of commits since it and the commit hash, or just
+  the abbreviated commit hash when no annotated tag is reachable.
+- When the tree has uncommitted changes, `-dirty` is added, followed by who
+  built it: the `git config user.name` of the checkout, or the login name
+  when that is not set.
+- The date and time are when `build_info.c` was compiled. meson takes the
+  version again on every build, but only recompiles the banner when the
+  version changed.
+- The compiler version is that of the cross compiler.
+
+HILT prints the banner as the first line on the console, in both the SRAM and
+the bootrom image. It is also kept in its own `.build_info` section, so the
+version of an image can be read without running it:
+
+```sh
+strings build/hilt.bin | grep '^TT-FW: '
+```
+
+The same search on `nor.img` or `sd.img` lists every component in it that
+carries a banner.
+
+The banner comes from `src/build_info.c.in`, which meson's `vcs_tag()` fills
+in with the output of `tools/vcs_tag.py`. The project version in
+`meson.build` is not part of it.
+
 ### Host unit tests
 
 Unit tests can be run natively on the host running:
