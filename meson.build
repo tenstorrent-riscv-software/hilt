@@ -35,7 +35,7 @@ image_sources = files(
   'src/image/boot_image.c',
   'src/image/load_window.c',
 )
-fit_sources = files('src/image/fit.c')
+fit_sources = files('src/image/fit.c', 'src/image/fit_stream.c')
 
 python = find_program('python3')
 bin2hex = files('tools/bin2hex.py')
@@ -392,4 +392,15 @@ else
 
   # Exit status 77 skips the load tests if the target addresses cannot be mapped
   test('load_window', test_load_window)
+
+  test_fit_stream = executable(
+    'test_fit_stream',
+    'tests/host/test_fit_stream.c',
+    include_directories: hilt_inc,
+    c_args: ['-DENABLE_FDT'],
+    dependencies: libfdt_dep,
+    link_with: image_lib,
+  )
+
+  test('fit_stream', test_fit_stream)
 endif
