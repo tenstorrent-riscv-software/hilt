@@ -322,6 +322,15 @@ else
 
   test('simg', test_simg, args: [golden_simg])
 
+  test_crc32 = executable(
+    'test_crc32',
+    'tests/host/test_crc32.c',
+    include_directories: hilt_inc,
+    link_with: image_lib,
+  )
+
+  test('crc32', test_crc32)
+
   test_fit = executable(
     'test_fit',
     'tests/host/test_fit.c',
