@@ -419,4 +419,54 @@ else
   )
 
   test('fit_stream_ymodem', test_fit_stream_ymodem)
+
+  # The placeholder platform-fw FITs, from their DTS, need binman
+  binman = find_program('binman', required: false)
+  if binman.found()
+    # binman wants the runtime's blob to exist. Its contents do not matter here.
+    runtime_stub = custom_target(
+      'rcpu_runtime-placeholder.bin',
+      output: 'rcpu_runtime-placeholder.bin',
+      command: [python, '-c', 'import sys; open(sys.argv[1], "wb").write(bytes(range(256)) * 4)', '@OUTPUT@'],
+    )
+    host_fits = {}
+    foreach name, dts : {
+      'platform-fw': 'tools/platform-fw-placeholder.dts',
+      'platform-fw-qemu': 'tools/platform-fw-placeholder-qemu.dts',
+    }
+      host_fits += {name: custom_target(
+        name + '.fit',
+        input: [dts, runtime_stub, 'src/arch/riscv/cplfw_data.bin'],
+        output: name + '.fit',
+        command: [
+          'sh', '-ec',
+          'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -I "$5" -O . && cp platform-fw.fit "$6"',
+          'binman', meson.current_build_dir() / name + '-binman', binman.full_path(),
+          meson.current_source_dir() / dts,
+          meson.current_build_dir(),
+          meson.current_source_dir() / 'src/arch/riscv',
+          meson.current_build_dir() / name + '.fit',
+        ],
+      )}
+    endforeach
+
+    test_platform_fw_fit = executable(
+      'test_platform_fw_fit',
+      'tests/host/test_platform_fw_fit.c',
+      include_directories: hilt_inc,
+      c_args: ['-DENABLE_FDT'],
+      dependencies: libfdt_dep,
+      link_with: image_lib,
+    )
+
+    test(
+      'platform_fw_fit',
+      test_platform_fw_fit,
+      args: [
+        host_fits['platform-fw'],
+        host_fits['platform-fw-qemu'],
+        files('src/arch/riscv/cplfw_data.bin'),
+      ],
+    )
+  endif
 endif
