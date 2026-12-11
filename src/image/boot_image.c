@@ -158,6 +158,12 @@ static int load_fit_image(const struct boot_image *image, const char *prop, int 
         return -EBADMSG;
     }
 
+    if (image->load_ok && !image->load_ok(img->load, img->data_size)) {
+        printf("%s: %s: 0x%x bytes at 0x%08x is not loadable\n", image->name, img->name,
+               (unsigned)img->data_size, (unsigned)img->load);
+        return -EINVAL;
+    }
+
     /* fit_open() bounded data_offset + data_size by max_size, so no overflow. */
     dest = (void *)(uintptr_t)img->load;
     rc = read(ctx, image->nor_offset + (uint32_t)img->data_offset, dest, img->data_size);

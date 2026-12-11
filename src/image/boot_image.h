@@ -27,6 +27,8 @@ struct boot_image {
     size_t max_size;             /* limit on the whole SIMG or FIT */
     size_t fdt_max_size;         /* FIT only: room at load_addr for the FIT's FDT */
     uint32_t nor_offset;         /* byte offset of the SIMG in NOR flash */
+    /* FIT only: may [addr, addr + size) be loaded to? NULL allows any address. */
+    bool (*load_ok)(uint32_t addr, size_t size);
 };
 
 /* Get the entry point for a boot image */
