@@ -312,7 +312,7 @@ int ymodem_receive(const ymodem_io_t *io, const ymodem_rx_t *rx,
 		   const ymodem_opts_t *opts)
 {
 	sess_t s;
-	uint8_t buf[PKT_LARGE];
+	uint8_t buf[PKT_LARGE] __attribute__((aligned(4)));
 	size_t len;
 	uint8_t seq;
 	int ret;
