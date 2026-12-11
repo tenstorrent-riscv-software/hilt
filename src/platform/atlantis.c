@@ -141,6 +141,7 @@ const char *platform_atlantis_platform_name(void)
 }
 
 #define UART0_BASE 0x48100000U
+#define UART1_BASE 0x48110000U
 #define QSPI0_BASE 0x4A000000U
 #define SDIO0_BASE 0xB4020000U
 
@@ -379,6 +380,10 @@ int platform_atlantis_init(void)
 
     if (!platform_atlantis_is_bootrom()) {
         firewall_enable_access();
+        /* Enable UART1 for Ascalon */
+        uart_dw_16550_init(UART1_BASE,
+                           uart_clock_frequency(boot_settings.frequency, is_haps()),
+                           boot_settings.baud);
     }
 
     return 0;
