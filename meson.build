@@ -165,6 +165,7 @@ if meson.is_cross_build()
     'src/drivers/otp/otp.c',
     'src/platform/atlantis.c',
     'src/platform/boot_settings.c',
+    'src/platform/otp_options.c',
     'src/platform/boot_info.c',
     'src/platform/reset.c',
     'src/platform/clock.c',
