@@ -243,6 +243,7 @@ if meson.is_cross_build()
     'src/platform/atlantis.c',
     'src/image/uart_boot.c',
     'src/platform/boot_settings.c',
+    'src/platform/otp_options.c',
     'src/platform/boot_info.c',
     'src/platform/reset.c',
     'src/platform/clock.c',
