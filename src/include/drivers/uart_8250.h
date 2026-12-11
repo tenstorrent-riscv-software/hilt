@@ -52,6 +52,7 @@
 #define UART_MCR_LOOP BIT(4) /* Loop back  */
 #define UART_MCR_AFCE BIT(5) /* Auto flow control enable */
 
+#define UART_LSR_DR   BIT(0) /* Received data ready */
 #define UART_LSR_THRE BIT(5) /* Transmitter holding register empty */
 #define UART_LSR_TEMT BIT(6) /* Transmitter empty */
 
@@ -68,6 +69,15 @@ void uart_8250_init(unsigned long base, uint16_t divisor);
 
 /* Blocking transmit of one byte; dropped if the FIFO does not drain in time */
 void uart_tx(unsigned long base, uint8_t byte);
+
+/*
+ * Receive up to len bytes. Polls for up to timeout_us for the first byte, then
+ * takes whatever else is already in the receive FIFO, up to len, without
+ * waiting for more. Returns the number of bytes read, 1 to len, or -ETIMEDOUT
+ * if none arrived. A timeout_us of 0 only looks at what has already arrived.
+ * Line errors are not reported: the protocol on top has to check the data.
+ */
+int uart_rx(unsigned long base, uint8_t *buf, size_t len, uint64_t timeout_us);
 
 /* Wait for the transmitter to go idle */
 int uart_transmit_flush(unsigned long base);
