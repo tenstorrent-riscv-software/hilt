@@ -1,0 +1,83 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2025-2026 Tenstorrent USA, Inc.
+ *
+ * The placeholder FIT for the tt-atlantis QEMU machine. The same as
+ * platform-fw-placeholder.dts, except that cpl-fw loads to unused RCPU SRAM:
+ * QEMU does not model the CPL SRAM at 0xa2140000. Keep the two in step, and
+ * drop this one when QEMU models it.
+ */
+
+/dts-v1/;
+
+/ {
+	binman {
+		filename = "platform-fw.fit";
+
+		fit {
+			description = "HILT placeholder platform firmware";
+			#address-cells = <1>;
+			/*
+			 * Keep the image data outside the FDT, so HILT reads it
+			 * from the boot medium straight to its load address.
+			 */
+			fit,external-offset = <0>;
+
+			images {
+				rcpu-runtime {
+					description = "RCPU runtime placeholder";
+					type = "firmware";
+					arch = "riscv";
+					compression = "none";
+					load = <0x20150000>;
+					entry = <0x20150000>;
+
+					blob-ext {
+						filename = "rcpu_runtime-placeholder.bin";
+					};
+
+					hash-1 {
+						algo = "crc32";
+					};
+				};
+
+				cpl-fw {
+					description = "CPL firmware (gr-rocketfw cpl_fw)";
+					/*
+					 * cplfw_data.bin, in src/arch/riscv, is the last good,
+					 * valid image used in the corelabs repo. It is a static
+					 * binary checked in for the time being, to be built or
+					 * fetched instead.
+					 */
+					type = "firmware";
+					arch = "riscv";
+					compression = "none";
+					/*
+					 * The RCPU view of the CPL SRAM is 0xa2140000, which QEMU
+					 * does not model. Use unused SRAM until it does.
+					 */
+					load = <0x20180000>;
+					entry = <0x20180000>;
+
+					blob-ext {
+						filename = "cplfw_data.bin";
+					};
+
+					hash-1 {
+						algo = "crc32";
+					};
+				};
+			};
+
+			configurations {
+				default = "atlantis";
+
+				atlantis {
+					description = "Atlantis";
+					firmware = "rcpu-runtime";
+					loadables = "cpl-fw";
+				};
+			};
+		};
+	};
+};

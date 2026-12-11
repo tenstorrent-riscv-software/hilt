@@ -81,12 +81,12 @@ boot_test() {
     # the boot mode.
     case "$mode" in
     nor)
-        medium=$BUILD/nor.img
+        medium=$BUILD/nor-qemu.img
         drive="if=mtd,format=raw,file=$medium"
         mode_name=NOR
         ;;
     sd)
-        medium=$BUILD/sd.img
+        medium=$BUILD/sd-qemu.img
         # SDIO0, the controller the RCPU boots from, takes the third SD drive.
         drive="if=sd,index=2,format=raw,file=$medium"
         mode_name=SD

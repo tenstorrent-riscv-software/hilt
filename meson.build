@@ -240,59 +240,63 @@ if meson.is_cross_build()
     build_by_default: true,
   )
 
+  # The platform-fw FIT for the silicon, and one for the tt-atlantis QEMU, whose
+  # placeholder differs in where cpl-fw loads to: QEMU does not model the CPL SRAM.
   platform_fw_option = get_option('platform-fw')
+  platform_fw_fits = {}
   if platform_fw_option != ''
-    platform_fw_fit = files(platform_fw_option)
+    platform_fw_fits += {
+      'silicon': files(platform_fw_option),
+      'qemu': files(platform_fw_option),
+    }
   else
     # binman is only needed if the platform_fw.fit is not proided
     binman = find_program('binman')
 
-    binman_dir = meson.current_build_dir() / 'platform-fw-binman'
-    platform_fw_fit = custom_target(
-      'platform-fw.fit',
-      input: ['tools/platform-fw-placeholder.dts', rcpu_runtime],
-      output: 'platform-fw.fit',
-      command: [
-        'sh', '-ec',
-        'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -O . && cp platform-fw.fit "$4"',
-        'binman', binman_dir, binman.full_path(),
-        meson.current_source_dir() / 'tools/platform-fw-placeholder.dts',
-        meson.current_build_dir(),
-      ],
-      build_by_default: true,
-    )
+    foreach target, name : {'silicon': 'platform-fw', 'qemu': 'platform-fw-qemu'}
+      dts = 'tools/platform-fw-placeholder' + (target == 'qemu' ? '-qemu' : '') + '.dts'
+      binman_dir = meson.current_build_dir() / name + '-binman'
+      platform_fw_fits += {target: custom_target(
+        name + '.fit',
+        input: [dts, rcpu_runtime, 'src/arch/riscv/cplfw_data.bin'],
+        output: name + '.fit',
+        # binman names its output after the dts, platform-fw.fit
+        command: [
+          'sh', '-ec',
+          'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -I "$5" -O . && cp platform-fw.fit "$6"',
+          'binman', binman_dir, binman.full_path(),
+          meson.current_source_dir() / dts,
+          meson.current_build_dir(),
+          meson.current_source_dir() / 'src/arch/riscv',
+          meson.current_build_dir() / name + '.fit',
+        ],
+        build_by_default: true,
+      )}
+    endforeach
   endif
-
-  # Images placed in the NOR image
-  nor_images = [hilt_simg, platform_fw_fit]
 
   # The ascalon-fw FIT is optional: its NOR slot is left erased without one.
   ascalon_fw_option = get_option('ascalon-fw')
-  if ascalon_fw_option != ''
-    nor_images += files(ascalon_fw_option)
-  endif
+  ascalon_fw = ascalon_fw_option != '' ? files(ascalon_fw_option) : []
 
-  # Generate the entire NOR image. Use the layout information defined in
-  # src/include/platform/layout.h, the same definitions used by the target
-  hilt_nor = custom_target(
-    'nor.img',
-    input: [mknor, nor_images],
-    output: 'nor.img',
-    command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: files('src/include/platform/layout.h'),
-    build_by_default: true,
-  )
-
-  # SD card image. The SIMGs are at the same offsets as in the NOR image until
-  # the partition layout of an SD card is defined.
-  hilt_sd = custom_target(
-    'sd.img',
-    input: [mknor, nor_images],
-    output: 'sd.img',
-    command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: files('src/include/platform/layout.h'),
-    build_by_default: true,
-  )
+  # Generate the entire NOR image and SD card image, for the silicon and for the
+  # QEMU. Use the layout information defined in src/include/platform/layout.h, the
+  # same definitions used by the target. The SIMGs are at the same offsets on
+  # the SD card as in the NOR image until the partition layout of an SD card is
+  # defined.
+  foreach target, suffix : {'silicon': '', 'qemu': '-qemu'}
+    medium_images = [hilt_simg, platform_fw_fits[target]] + ascalon_fw
+    foreach medium : ['nor', 'sd']
+      custom_target(
+        medium + suffix + '.img',
+        input: [mknor, medium_images],
+        output: medium + suffix + '.img',
+        command: [python, '@INPUT0@', '-o', '@OUTPUT@', medium_images],
+        depend_files: files('src/include/platform/layout.h'),
+        build_by_default: true,
+      )
+    endforeach
+  endforeach
 else
   # ---- host unit tests ----
   libfdt = static_library(

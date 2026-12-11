@@ -38,6 +38,30 @@
 						algo = "crc32";
 					};
 				};
+
+				cpl-fw {
+					description = "CPL firmware (gr-rocketfw cpl_fw)";
+					/*
+					 * cplfw_data.bin, in src/arch/riscv, is the last good,
+					 * valid image used in the corelabs repo. It is a static
+					 * binary checked in for the time being, to be built or
+					 * fetched instead.
+					 */
+					type = "firmware";
+					arch = "riscv";
+					compression = "none";
+					/* The RCPU view of the CPL SRAM */
+					load = <0xa2140000>;
+					entry = <0xa2140000>;
+
+					blob-ext {
+						filename = "cplfw_data.bin";
+					};
+
+					hash-1 {
+						algo = "crc32";
+					};
+				};
 			};
 
 			configurations {
@@ -46,6 +70,7 @@
 				atlantis {
 					description = "Atlantis";
 					firmware = "rcpu-runtime";
+					loadables = "cpl-fw";
 				};
 			};
 		};

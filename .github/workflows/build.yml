@@ -158,6 +158,8 @@ jobs:
             build/hilt-rom.map
             build/nor.img
             build/sd.img
+            build/nor-qemu.img
+            build/sd-qemu.img
           if-no-files-found: error
 
   # Boot the images the build job produced on the tt-atlantis QEMU machine.
