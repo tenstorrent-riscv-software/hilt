@@ -143,7 +143,8 @@ if meson.is_cross_build()
   build_info_c = vcs_tag(
     input: 'src/build_info.c.in',
     output: 'build_info.c',
-    command: ['git', 'describe', '--always', '--dirty'],
+    # vcs_tag() runs the command in the source directory
+    command: [python, meson.project_source_root() / 'tools/vcs_tag.py'],
   )
 
   sources = [
