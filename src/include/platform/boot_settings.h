@@ -10,6 +10,7 @@
 #pragma once
 
 #include <boot_options.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <util.h>

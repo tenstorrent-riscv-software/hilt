@@ -314,6 +314,9 @@ int platform_atlantis_init(void)
     console_init(UART0_BASE);
 
     /* Print the errors now that the UART is up */
+    if (!boot_settings_valid()) {
+        printf("The boot settings are not valid, using the defaults\n");
+    }
     if (rcpu_rc) {
         printf("Failure initializing the RCPU clocks rc=%d\n", rcpu_rc);
     }

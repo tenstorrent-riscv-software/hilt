@@ -44,49 +44,65 @@ static const volatile struct boot_settings boot_settings
     __attribute__((section(".boot_settings"), used)) = BOOT_SETTINGS_DEFAULTS;
 /* clang-format on */
 
+static const volatile struct boot_settings default_settings = BOOT_SETTINGS_DEFAULTS;
+
+bool boot_settings_valid(void)
+{
+    return boot_settings.magic == BOOT_SETTINGS_MAGIC &&
+           boot_settings.version == BOOT_SETTINGS_VERSION &&
+           boot_settings.size >= sizeof(struct boot_settings) &&
+           boot_settings.size <= BOOT_SETTINGS_RESERVED_SIZE;
+}
+
+/* The settings to use: those in the image, or the defaults if they are not valid */
+static const volatile struct boot_settings *settings(void)
+{
+    return boot_settings_valid() ? &boot_settings : &default_settings;
+}
+
 uintptr_t platform_atlantis_boot_settings(void)
 {
-    return (uintptr_t)&boot_settings;
+    return (uintptr_t)settings();
 }
 
 uint8_t boot_settings_platform(void)
 {
-    return boot_settings.platform;
+    return settings()->platform;
 }
 
 bool boot_settings_get_flag(uint32_t flag)
 {
-    return (boot_settings.flags & flag) != 0;
+    return (settings()->flags & flag) != 0;
 }
 
 bool boot_settings_get_option(uint16_t option)
 {
-    return (boot_settings.options & option) != 0;
+    return (settings()->options & option) != 0;
 }
 
 uint32_t boot_settings_frequency(void)
 {
-    return boot_settings.frequency;
+    return settings()->frequency;
 }
 
 uint32_t boot_settings_baud(void)
 {
-    return boot_settings.baud;
+    return settings()->baud;
 }
 
 uint64_t boot_settings_cpl_cluster_fuse(void)
 {
-    return boot_settings.cpl_cluster_fuse;
+    return settings()->cpl_cluster_fuse;
 }
 
 uint64_t boot_settings_cpl_reset_vector(void)
 {
-    return boot_settings.cpl_reset_vector;
+    return settings()->cpl_reset_vector;
 }
 
 const char *platform_atlantis_platform_name(void)
 {
-    switch (boot_settings.platform) {
+    switch (settings()->platform) {
     case PLATFORM_HAPS_BOOT:
         return "HAPS boot";
     case PLATFORM_HAPS_PCIE:
