@@ -125,6 +125,19 @@ if meson.is_cross_build()
     override_options: ['werror=false', 'warning_level=0'],
   )
 
+  # The YMODEM receiver of the bootrom takes an image over the UART.
+  ymodem_inc = include_directories('lib/ymodem', is_system: true)
+  libymodem = static_library(
+    'ymodem',
+    'lib/ymodem/ymodem.c',
+    include_directories: ymodem_inc,
+    dependencies: [libc_dep],
+  )
+  libymodem_dep = declare_dependency(
+    include_directories: ymodem_inc,
+    link_with: libymodem,
+  )
+
   # libfdt needs libc_dep for picolibc's headers.
   libfdt = static_library(
     'fdt',
