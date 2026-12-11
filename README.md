@@ -120,6 +120,47 @@ To boot a different RCPU boot ROM image, set `BOOTROM` to a raw binary:
 BOOTROM=/path/to/bootrom.bin tests/target/run-qemu-boot.sh
 ```
 
+## Boot info
+
+When HILT hands off to the next stage firmware it passes the hart ID in `a0` and
+the address of a boot info struct in `a1`. The boot info tells the next stage
+how the system was booted: the values it cannot find out for itself, such as
+the clock rates HILT left running. The struct lives in HILT's RAM, so the next
+stage has to copy what it needs before it reuses that memory. The bootrom image
+does not pass a boot info, and `a1` is 0.
+
+The layout is `struct boot_info` in
+[src/include/boot_info.h](src/include/boot_info.h).
+
+| Offset | Size | Member             | Description                                   |
+|--------|------|--------------------|-----------------------------------------------|
+| `0x00` | 4    | `magic`            | `0x464E4942`, the ASCII string `BINF`         |
+| `0x04` | 2    | `size`             | Size of the boot info in bytes                |
+| `0x06` | 2    | `version`          | Version of the layout, currently `1`          |
+| `0x08` | 2    | `options`          | Bitmask of boot options, `BOOT_OPTIONS_*`     |
+| `0x0A` | 2    | reserved           | Zero                                          |
+| `0x0C` | 4    | `flags`            | Which optional members hold a value           |
+| `0x10` | 4    | `mtimer_frequency` | Rate of the RCPU machine timer in Hz          |
+| `0x14` | 4    | `lsio_frequency`   | Rate of the LSIO peripheral clock in Hz       |
+| `0x18` | 8    | `cpl_cluster_fuse` | Optional: the CPL's cluster fuse word         |
+| `0x20` | 8    | `cpl_reset_vector` | Optional: where the Ascalon cores start       |
+
+An optional member holds a value only when its bit in `flags` is set
+(`BOOT_INFO_FLAGS_CPL_CLUSTER_FUSE` is bit 0, `BOOT_INFO_FLAGS_CPL_RESET_VECTOR`
+is bit 1). Otherwise it is zero and the next stage uses its own default.
+
+| Bit | Option                         | When set                               |
+|-----|--------------------------------|----------------------------------------|
+| 0   | `BOOT_OPTIONS_SRAM_BOOT`       | Ascalon boots from SRAM instead of DDR |
+| 1   | `BOOT_OPTIONS_NO_DDR_TRAINING` | DDR training is not run                |
+| 2   | `BOOT_OPTIONS_NO_WATCHDOG`     | The watchdogs are not started          |
+
+The boot options above are not implemented in HILT yet.
+
+A member never moves or changes meaning. A new member is added at the end, and
+`size` tells the reader whether it is there. The RCPU runtime firmware,
+keeps its own copy of this struct, which has to stay in step with this one.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for information on how to contribute to this project.

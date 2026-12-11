@@ -67,6 +67,9 @@ uint64_t sdio_clock_frequency(uint32_t osc_frequency, bool haps);
 /* The RCPU can run in bypass off the oscillator or off the PLL at 600MHz */
 uint64_t rcpu_clock_frequency(uint32_t osc_frequency, bool haps);
 
+/* Rate of the RCPU machine timer, which counts rcpu_rtc_clk */
+uint64_t mtimer_clock_frequency(uint32_t osc_frequency, bool haps);
+
 /*
  * Set the HSIO_SYS_CFG register for a eMMC or SDIO device. This tells the SD
  * host controller that the supply and clocks are stable.
