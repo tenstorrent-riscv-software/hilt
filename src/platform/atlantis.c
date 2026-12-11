@@ -8,10 +8,16 @@
 #include <drivers/sd_card.h>
 #include <drivers/sdhci.h>
 #include <drivers/spi_nor.h>
+#include <drivers/uart_8250.h>
 #include <drivers/uart_dw_16550.h>
 #include <errno.h>
 #include <image/boot_image.h>
+#include <image/fit.h>
+#include <image/fit_stream.h>
+#include <image/load_window.h>
 #include <image/simg.h>
+#include <limits.h>
+#include <memcopy32.h>
 #include <mmio.h>
 #include <platform/atlantis.h>
 #include <platform/layout.h>
@@ -19,6 +25,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <timer.h>
+#ifdef ENABLE_UART_BOOT
+#include <ymodem.h>
+#endif
 
 /* clang-format off */
 #define MMR_SOC_PLL_RCPU_CFG             0x000
@@ -267,17 +276,20 @@ bool platform_atlantis_is_bootrom(void)
 }
 
 /* Images to be loaded by the HILT bootrom. */
+#define BOOTROM_HILT_IMAGE                   \
+    {                                        \
+        .name = "hilt",                      \
+        .is_fit = false,                     \
+        .simg.type = SIMG_PAYLOAD_HILT_BOOT, \
+        .simg.exec = true,                   \
+        .simg.domain = SIMG_DOMAIN_ZSBL,     \
+        .load_addr = HILT_BOOT_LOAD_ADDR,    \
+        .max_size = HILT_BOOT_MAX_SIZE,      \
+        .nor_offset = HILT_BOOT_NOR_OFFSET,  \
+    }
+
 static const struct boot_image bootrom_images[] = {
-    {
-        .name = "hilt",
-        .is_fit = false,
-        .simg.type = SIMG_PAYLOAD_HILT_BOOT,
-        .simg.exec = true,
-        .simg.domain = SIMG_DOMAIN_ZSBL,
-        .load_addr = HILT_BOOT_LOAD_ADDR,
-        .max_size = HILT_BOOT_MAX_SIZE,
-        .nor_offset = HILT_BOOT_NOR_OFFSET,
-    },
+    BOOTROM_HILT_IMAGE,
 };
 
 /*
@@ -287,16 +299,22 @@ static const struct boot_image bootrom_images[] = {
 #define PLATFORM_FW_FDT_MAX_SIZE 0x1000
 static uint8_t fdt_buffer[PLATFORM_FW_FDT_MAX_SIZE] __attribute__((aligned(8)));
 
+static bool platform_fw_load_ok(uint32_t addr, size_t size);
+
+#define PLATFORM_FW_IMAGE                     \
+    {                                         \
+        .name = "platform-fw",                \
+        .is_fit = true,                       \
+        .load_addr = (uintptr_t)fdt_buffer,   \
+        .fdt_max_size = sizeof(fdt_buffer),   \
+        .max_size = PLATFORM_FW_MAX_SIZE,     \
+        .nor_offset = PLATFORM_FW_NOR_OFFSET, \
+        .load_ok = platform_fw_load_ok,       \
+    }
+
 /* Images to be loaded by the HILT boot stage */
 static const struct boot_image fsbl_boot_images[] = {
-    {
-        .name = "platform-fw",
-        .is_fit = true,
-        .load_addr = (uintptr_t)fdt_buffer,
-        .fdt_max_size = sizeof(fdt_buffer),
-        .max_size = PLATFORM_FW_MAX_SIZE,
-        .nor_offset = PLATFORM_FW_NOR_OFFSET,
-    },
+    PLATFORM_FW_IMAGE,
     {
         .name = "ascalon-fw",
         .is_fit = true,
@@ -307,11 +325,28 @@ static const struct boot_image fsbl_boot_images[] = {
     },
 };
 
+/*
+ * Over the UART the SRAM stage is sent the platform firmware FIT. The ascalon-fw
+ * FIT is left out for now: where it may load to has not been decided, and an
+ * image with no load_ok would be written anywhere in the address space. It is
+ * added here with a load_ok once that is defined. NOR and SD still load it.
+ */
+static const struct boot_image fsbl_uart_images[] = {
+    PLATFORM_FW_IMAGE,
+};
+
+static uint32_t get_boot_mode(void);
+
 const struct boot_image *platform_atlantis_boot_images(size_t *count)
 {
     if (platform_atlantis_is_bootrom()) {
+        /* The bootrom takes the HILT SIMG; the stage it runs takes the rest. */
         *count = sizeof(bootrom_images) / sizeof(bootrom_images[0]);
         return bootrom_images;
+    }
+    if (get_boot_mode() == SOC_RCPU_BOOT_MODE_SEL_UART) {
+        *count = sizeof(fsbl_uart_images) / sizeof(fsbl_uart_images[0]);
+        return fsbl_uart_images;
     }
     *count = sizeof(fsbl_boot_images) / sizeof(fsbl_boot_images[0]);
     return fsbl_boot_images;
@@ -646,6 +681,240 @@ static int load_image_sd(const struct boot_image *image, uint32_t *entry)
 extern char __avail_sram_start[] __attribute__((weak));
 extern char __avail_sram_end[] __attribute__((weak));
 
+/*
+ * Where platform firmware may be loaded to: the SRAM HILT is not using, and
+ * the CPL SRAM. An image must fit entirely in one of them.
+ */
+static bool platform_fw_load_ok(uint32_t addr, size_t size)
+{
+    const struct load_window windows[] = {
+        {
+            .base = (uint32_t)(uintptr_t)__avail_sram_start,
+            .size =
+                (uint32_t)((uintptr_t)__avail_sram_end - (uintptr_t)__avail_sram_start),
+        },
+        { .base = CPL_SRAM_BASE, .size = CPL_SRAM_SIZE },
+    };
+
+    return load_windows_ok(windows, sizeof(windows) / sizeof(windows[0]), addr, size);
+}
+
+#ifdef ENABLE_UART_BOOT
+struct uart_rx_ctx {
+    /* A SIMG is written straight to SRAM, at dest. */
+    uint8_t *dest;
+    size_t max_size;
+    size_t received;
+#ifdef ENABLE_FDT
+    /* A FIT is written to where each of its images goes, as it arrives. */
+    struct fit_stream fit;
+    struct fit_stream_mem mem;
+    const struct boot_image *image;
+#endif
+};
+
+/* Wait for a first byte, then take what is in the FIFO. 0 means a timeout. */
+static int ymodem_uart_read(void *ctx, uint8_t *buf, size_t len, unsigned timeout_ms)
+{
+    int n;
+
+    (void)ctx;
+    n = uart_rx(UART0_BASE, buf, len, (uint64_t)timeout_ms * 1000);
+    return n < 0 ? 0 : n;
+}
+
+static int ymodem_uart_write(void *ctx, const uint8_t *buf, size_t len)
+{
+    (void)ctx;
+    for (size_t i = 0; i < len; i++) {
+        uart_tx(UART0_BASE, buf[i]);
+    }
+    return 0;
+}
+
+static int ymodem_sink_open(void *ctx, const char *name, long size)
+{
+    struct uart_rx_ctx *rx = ctx;
+
+    (void)name;
+    rx->received = 0;
+    /* The size is -1 if the sender did not announce one. */
+    return size > (long)rx->max_size;
+}
+
+static int ymodem_sink_write(void *ctx, const uint8_t *data, size_t len)
+{
+    struct uart_rx_ctx *rx = ctx;
+
+    if (len > rx->max_size - rx->received) {
+        return -ENOSPC;
+    }
+    memcopy32(rx->dest + rx->received, data, len);
+    rx->received += len;
+    return 0;
+}
+
+#ifdef ENABLE_FDT
+static bool uart_range_ok(void *ctx, uint32_t addr, size_t size)
+{
+    const struct uart_rx_ctx *rx = ctx;
+
+    /* Without a policy nothing is loaded: the NOR path may do without, this one may not. */
+    return rx->image->load_ok && rx->image->load_ok(addr, size);
+}
+
+static void *uart_ptr(void *ctx, uint32_t addr)
+{
+    (void)ctx;
+    return (void *)(uintptr_t)addr;
+}
+
+static int ymodem_fit_open(void *ctx, const char *name, long size)
+{
+    struct uart_rx_ctx *rx = ctx;
+
+    (void)name;
+    /* The size bounds the FIT, so it has to be known. */
+    if (size < 0 || (size_t)size > rx->max_size) {
+        return 1;
+    }
+    rx->mem = (struct fit_stream_mem){
+        .ctx = rx,
+        .range_ok = uart_range_ok,
+        .ptr = uart_ptr,
+    };
+    rx->received = 0;
+    fit_stream_init(&rx->fit, rx->image->name, (void *)rx->image->load_addr,
+                    rx->image->fdt_max_size, (size_t)size, &rx->mem);
+    return 0;
+}
+
+static int ymodem_fit_write(void *ctx, const uint8_t *data, size_t len)
+{
+    struct uart_rx_ctx *rx = ctx;
+    int rc = fit_stream_write(&rx->fit, data, len);
+
+    rx->received += len;
+    return rc;
+}
+#else
+static int ymodem_fit_open(void *ctx, const char *name, long size)
+{
+    (void)ctx;
+    (void)name;
+    (void)size;
+    return 1;
+}
+
+static int ymodem_fit_write(void *ctx, const uint8_t *data, size_t len)
+{
+    (void)ctx;
+    (void)data;
+    (void)len;
+    return -ENOTSUP;
+}
+#endif
+
+static void ymodem_sink_close(void *ctx, int ok)
+{
+    (void)ctx;
+    (void)ok;
+}
+
+/*
+ * Receive a SIMG or a FIT sent over the console UART, which is also the boot
+ * UART, with YMODEM, and check it. A SIMG is received straight to the image's
+ * load address, in the SRAM that is free, so nothing is printed until the
+ * transfer is over. A FIT's images are written to their own load addresses as
+ * they arrive, once the FIT's FDT is in and has been checked.
+ */
+static int receive_image_uart(const struct boot_image *image, uint32_t *entry)
+{
+    struct uart_rx_ctx rx = {
+        .dest = (uint8_t *)image->load_addr,
+        .max_size = image->max_size,
+#ifdef ENABLE_FDT
+        .image = image,
+#endif
+    };
+    const ymodem_io_t io = {
+        .read = ymodem_uart_read,
+        .write = ymodem_uart_write,
+    };
+    const ymodem_rx_t sink = {
+        .ctx = &rx,
+        .open = image->is_fit ? ymodem_fit_open : ymodem_sink_open,
+        .write = image->is_fit ? ymodem_fit_write : ymodem_sink_write,
+        .close = ymodem_sink_close,
+    };
+    /* Wait for the sender for as long as it takes. */
+    const ymodem_opts_t opts = {
+        .start_retries = UINT_MAX,
+        .flags = YMODEM_OPT_NO_EMPTY_FILES | YMODEM_OPT_SINGLE_FILE,
+    };
+    int rc;
+
+    printf("%s: waiting for the %s via Ymodem\n", image->name,
+           image->is_fit ? "FIT" : "SIMG");
+    uart_transmit_flush(UART0_BASE);
+
+    rc = ymodem_receive(&io, &sink, &opts);
+    uart_transmit_flush(UART0_BASE);
+    if (rc) {
+        printf("%s: Ymodem receive failed: %s\n", image->name, ymodem_strerror(rc));
+        return rc == YMODEM_ERR_TIMEOUT ? -ETIMEDOUT : -EIO;
+    }
+    printf("%s: received %u bytes\n", image->name, (unsigned)rx.received);
+
+#ifdef ENABLE_FDT
+    if (image->is_fit) {
+        return fit_stream_finish(&rx.fit, entry);
+    }
+#endif
+    return boot_image_check_simg(image, rx.received, entry);
+}
+
+/*
+ * Take an image over the UART, and when what arrives is no good, wait for it
+ * to be sent again, for as long as it takes to get a good one. Only what a
+ * resend cannot fix is returned: an image that cannot be received here.
+ */
+static int load_image_uart(const struct boot_image *image, uint32_t *entry)
+{
+    int rc;
+
+    if (image->is_fit) {
+        if (!fit_enabled()) {
+            return -ENOTSUP;
+        }
+    } else if (!platform_atlantis_is_bootrom()) {
+        /* Only the bootrom takes a SIMG over the UART; the stage ZSBL runs is that SIMG. */
+        return -ENOTSUP;
+    } else if (image->load_addr < (uintptr_t)__avail_sram_start ||
+               image->max_size > (uintptr_t)__avail_sram_end - image->load_addr) {
+        printf("%s: 0x%x bytes at 0x%08x is not in free SRAM\n", image->name,
+               (unsigned)image->max_size, (unsigned)image->load_addr);
+        return -EINVAL;
+    }
+
+    for (;;) {
+        rc = receive_image_uart(image, entry);
+        if (!rc) {
+            return 0;
+        }
+        printf("%s: failed with %d, send it again\n", image->name, rc);
+    }
+}
+#else
+/* Built without UART boot. */
+static int load_image_uart(const struct boot_image *image, uint32_t *entry)
+{
+    (void)image;
+    (void)entry;
+    return -ENOTSUP;
+}
+#endif
+
 int platform_atlantis_load_boot_image(const struct boot_image *image, uint32_t *entry)
 {
     int rc;
@@ -660,8 +929,10 @@ int platform_atlantis_load_boot_image(const struct boot_image *image, uint32_t *
     case SOC_RCPU_BOOT_MODE_SEL_SD:
         rc = load_image_sd(image, entry);
         break;
+    case SOC_RCPU_BOOT_MODE_SEL_UART:
+        rc = load_image_uart(image, entry);
+        break;
     default:
-        /* UART boot is not supported in HILT yet */
         rc = -EINVAL;
         break;
     }

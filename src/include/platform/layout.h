@@ -22,6 +22,10 @@
 #define PLATFORM_FW_NOR_OFFSET 0x40000
 #define PLATFORM_FW_MAX_SIZE   0xc0000
 
+/* The RCPU's view of the CPL SRAM, which platform firmware images may load to */
+#define CPL_SRAM_BASE 0xa2140000
+#define CPL_SRAM_SIZE 0x10000
+
 #define U_BOOT_ENV_OFFSET   0x20000
 #define U_BOOT_ENV_MAX_SIZE 0x20000
 

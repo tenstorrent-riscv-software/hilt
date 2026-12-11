@@ -127,6 +127,51 @@ To boot a different RCPU boot ROM image, set `BOOTROM` to a raw binary:
 BOOTROM=/path/to/bootrom.bin tests/target/run-qemu-boot.sh
 ```
 
+### UART boot
+
+When the RCPU boot mode straps select UART, HILT takes its images over the
+console UART, UART0, with YMODEM, in two steps. Use any YMODEM sender on a
+terminal that is raw, at the console baud rate. Nothing else is printed on
+the UART while a transfer runs. When what arrives is no good, HILT says so and
+waits for it to be sent again, for as long as it takes to get a good one.
+
+1. The bootrom prints `waiting for the SIMG via Ymodem` and polls with `C`,
+   for as long as it takes for a sender to start. The SIMG is written straight
+   to its load address in the SRAM that is free, checked like one read from NOR
+   or SD, and executed:
+
+   ```sh
+   sb build/hilt.simg < /dev/ttyUSB0 > /dev/ttyUSB0
+   ```
+
+2. The HILT boot stage prints `waiting for the FIT via Ymodem` and takes the
+   platform firmware FIT the same way. The FIT is not held in memory: each
+   image is written to its load address as its data arrives. The images are
+   checked against their crc32 once the whole FIT is in, so that no ACK waits for
+   a hash, and nothing is run if one fails. Images may only load to SRAM that
+   HILT does not use, or to the CPL SRAM. The FIT is validated before anything
+   is written, so a bad FIT leaves memory alone. Once it is complete, HILT hands
+   off to its firmware image.
+
+   ```sh
+   sb build/platform-fw.fit < /dev/ttyUSB0 > /dev/ttyUSB0
+   ```
+
+   The transfer takes as long as the wire does. YMODEM sends the file in
+   1024 byte packets of 1029 bytes, at 10 bits a byte on the line, and waits
+   for each to be ACKed. With the receiver's work on each packet that comes to
+   about 1.07 s a packet at 9600 baud and 0.1 s at 115200 baud. The images are
+   then checked, which takes a fraction of a second at 5 MHz. As an estimate:
+
+   | FIT size            | 9600 baud | 115200 baud |
+   |---------------------|-----------|-------------|
+   | 66 KB (placeholder) | 70 s      | 7 s         |
+   | 256 KB              | 4.5 min   | 27 s        |
+   | 768 KB (the slot)   | 14 min    | 80 s        |
+
+   The console baud rate is set at build time, with `-Dbaud=`, and is 9600 by
+   default. A sender that sends 128 byte packets takes longer.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for information on how to contribute to this project.

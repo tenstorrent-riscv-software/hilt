@@ -182,17 +182,22 @@ if meson.is_cross_build()
       configuration: regions,
     )
 
-    # bootrom does use fdt or fits.
+    # bootrom does not use fdt or fits.
     enable_fdt = variant == 'sram'
+    # Both stages take images over the UART. Only the bootrom takes a SIMG.
+    enable_uart_boot = true
 
     hilt_elf += {variant: executable(
       name + '.elf',
       sources,
       enable_fdt ? fit_sources : [],
       include_directories: hilt_inc,
-      c_args: enable_fdt ? ['-DENABLE_FDT'] : [],
+      c_args: (enable_fdt ? ['-DENABLE_FDT'] : []) +
+              (enable_uart_boot ? ['-DENABLE_UART_BOOT'] : []),
       # libfdt.a needs string functions from libc.a, so it links first.
-      dependencies: (enable_fdt ? [libfdt_dep] : []) + [libc_dep, libgcc_dep],
+      dependencies: (enable_fdt ? [libfdt_dep] : []) +
+                    (enable_uart_boot ? [libymodem_dep] : []) +
+                    [libc_dep, libgcc_dep],
       link_args: [
         '-T' + linker_script.full_path(),
         '-Wl,-Map=' + name + '.map',
