@@ -18,7 +18,7 @@ repos:
     hooks:
       - id: clang-format
         files: \.(h|c)$
-        exclude: ^lib/(libfdt|compiler-rt)/
+        exclude: ^lib/(libfdt|compiler-rt|ymodem)/
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: "v0.17.7"
     hooks:
