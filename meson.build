@@ -28,7 +28,12 @@ hilt_inc = include_directories(
 )
 
 # simg parsing source code. Must be able to be compiled on the host for testing
-image_sources = files('src/crc32.c', 'src/image/simg.c', 'src/image/boot_image.c')
+image_sources = files(
+  'src/crc32.c',
+  'src/memcopy32.c',
+  'src/image/simg.c',
+  'src/image/boot_image.c',
+)
 fit_sources = files('src/image/fit.c')
 # Block device and partition table code, also compiled on the host for testing
 block_sources = files('src/block/block.c', 'src/block/gpt.c')
@@ -365,6 +370,15 @@ else
   )
 
   test('simg', test_simg, args: [golden_simg])
+
+  test_memcopy32 = executable(
+    'test_memcopy32',
+    'tests/host/test_memcopy32.c',
+    include_directories: hilt_inc,
+    link_with: image_lib,
+  )
+
+  test('memcopy32', test_memcopy32)
 
   test_crc32 = executable(
     'test_crc32',
