@@ -33,6 +33,7 @@ image_sources = files(
   'src/memcopy32.c',
   'src/image/simg.c',
   'src/image/boot_image.c',
+  'src/image/load_window.c',
 )
 fit_sources = files('src/image/fit.c')
 # Block device and partition table code, also compiled on the host for testing
@@ -467,4 +468,16 @@ else
   )
 
   test('gpt', test_gpt, args: [golden_sd, golden_simg])
+
+  test_load_window = executable(
+    'test_load_window',
+    'tests/host/test_load_window.c',
+    include_directories: hilt_inc,
+    c_args: ['-DENABLE_FDT'],
+    dependencies: libfdt_dep,
+    link_with: image_lib,
+  )
+
+  # Exit status 77 skips the load tests if the target addresses cannot be mapped
+  test('load_window', test_load_window)
 endif
