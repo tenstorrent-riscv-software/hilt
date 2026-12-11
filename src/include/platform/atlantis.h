@@ -20,6 +20,9 @@ const struct boot_image *platform_atlantis_boot_images(size_t *count);
 
 int platform_atlantis_load_boot_image(const struct boot_image *image, uint32_t *entry);
 
+/* The boot medium the RCPU was told to boot from, SOC_RCPU_BOOT_MODE_SEL_* */
+uint32_t get_boot_mode(void);
+
 const char *platform_atlantis_boot_mode_name(void);
 const char *platform_atlantis_boot_cause_name(void);
 
@@ -30,4 +33,14 @@ const char *platform_atlantis_boot_cause_name(void);
 uintptr_t platform_atlantis_boot_settings(void);
 
 const char *platform_atlantis_platform_name(void);
+
+/*
+ * What the platform in the boot settings is and which subsystems it has. Each
+ * HAPS model leaves some of them out.
+ */
+bool is_haps(void);
+bool has_pcie(void);
+bool has_hsio(void);
+bool has_mm(void);
+
 #endif /* __PLATFORM_ATLANTIS_H__ */

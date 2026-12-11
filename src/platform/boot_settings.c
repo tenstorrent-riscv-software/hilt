@@ -6,6 +6,7 @@
  */
 
 #include <platform/boot_settings.h>
+#include <platform/soc_mmr.h>
 
 #if defined(BUILD_PLATFORM_HAPS_BOOT)
 #define PLATFORM_TYPE PLATFORM_HAPS_BOOT
@@ -111,6 +112,76 @@ const char *platform_atlantis_platform_name(void)
         return "EVB";
     case PLATFORM_SLT:
         return "SLT";
+    default:
+        return "unknown";
+    }
+}
+
+bool is_haps(void)
+{
+    return settings()->platform == PLATFORM_HAPS_BOOT ||
+           settings()->platform == PLATFORM_HAPS_PCIE;
+}
+
+bool has_pcie(void)
+{
+    return settings()->platform != PLATFORM_HAPS_BOOT;
+}
+
+bool has_hsio(void)
+{
+    return settings()->platform != PLATFORM_HAPS_PCIE;
+}
+
+bool has_mm(void)
+{
+    return settings()->platform != PLATFORM_HAPS_PCIE;
+}
+
+uint32_t get_boot_mode(void)
+{
+    uint32_t reg = soc_mmr_read(MMR_SOC_RCPU_BOOT_MODE);
+    return (reg & SOC_RCPU_BOOT_MODE_BOOT_SEL_MASK) >> SOC_RCPU_BOOT_MODE_BOOT_SEL_SHIFT;
+}
+
+static uint32_t get_boot_cause(void)
+{
+    uint32_t reg = soc_mmr_read(MMR_SOC_RCPU_BOOT_MODE);
+    return (reg & SOC_RCPU_BOOT_MODE_RESET_STATUS_MASK) >>
+           SOC_RCPU_BOOT_MODE_RESET_STATUS_SHIFT;
+}
+
+const char *platform_atlantis_boot_mode_name(void)
+{
+    switch (get_boot_mode()) {
+    case SOC_RCPU_BOOT_MODE_SEL_UART:
+        return "UART";
+    case SOC_RCPU_BOOT_MODE_SEL_NOR:
+        return "NOR";
+    case SOC_RCPU_BOOT_MODE_SEL_SD:
+        return "SD";
+    default:
+        return "invalid";
+    }
+}
+
+const char *platform_atlantis_boot_cause_name(void)
+{
+    switch (get_boot_cause()) {
+    case SOC_RCPU_BOOT_MODE_STATUS_POR:
+        return "power on";
+    case SOC_RCPU_BOOT_MODE_STATUS_RESETN:
+        return "external reset";
+    case SOC_RCPU_BOOT_MODE_STATUS_WDT0:
+        return "watchdog 0";
+    case SOC_RCPU_BOOT_MODE_STATUS_WDT1:
+        return "watchdog 1";
+    case SOC_RCPU_BOOT_MODE_STATUS_GLOBAL_SOFT_RESET:
+        return "global soft reset";
+    case SOC_RCPU_BOOT_MODE_STATUS_RCPU_SOFT_RESET:
+        return "RCPU soft reset";
+    case SOC_RCPU_BOOT_MODE_STATUS_NDM_RESET:
+        return "RCPU debug reset";
     default:
         return "unknown";
     }
