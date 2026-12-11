@@ -30,11 +30,14 @@ hilt_inc = include_directories(
 # simg parsing source code. Must be able to be compiled on the host for testing
 image_sources = files('src/crc32.c', 'src/image/simg.c', 'src/image/boot_image.c')
 fit_sources = files('src/image/fit.c')
+# Block device and partition table code, also compiled on the host for testing
+block_sources = files('src/block/block.c', 'src/block/gpt.c')
 
 python = find_program('python3')
 bin2hex = files('tools/bin2hex.py')
 mksimg= files('tools/mksimg.py')
 mknor = files('tools/mknor.py')
+mksd = files('tools/mksd.py')
 
 # Vendored libfdt is not built from lib/libfdt/meson.build. The headers are
 # system includes so that warnings in them do not fail hilt's werror build.
@@ -163,6 +166,7 @@ if meson.is_cross_build()
     'src/main.c',
     'src/timer.c',
     image_sources,
+    block_sources,
     build_info_c,
   ]
 
@@ -263,7 +267,7 @@ if meson.is_cross_build()
     )
   endif
 
-  # Images placed in the NOR image
+  # Images placed in the NOR and SD card images
   nor_images = [hilt_simg, platform_fw_fit]
 
   # The ascalon-fw FIT is optional: its NOR slot is left erased without one.
@@ -283,14 +287,14 @@ if meson.is_cross_build()
     build_by_default: true,
   )
 
-  # SD card image. The SIMGs are at the same offsets as in the NOR image until
-  # the partition layout of an SD card is defined.
+  # Generate the SD card image: a GPT disk with a partition for each of the
+  # images, named and sized from the definitions in layout.h.
   hilt_sd = custom_target(
     'sd.img',
-    input: [mknor, nor_images],
+    input: [mksd, nor_images],
     output: 'sd.img',
     command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: files('src/include/platform/layout.h'),
+    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
     build_by_default: true,
   )
 else
@@ -351,4 +355,39 @@ else
   )
 
   test('fit', test_fit)
+
+  block_lib = static_library(
+    'block',
+    block_sources,
+    files('src/crc32.c'),
+    include_directories: hilt_inc,
+  )
+
+  test_block = executable(
+    'test_block',
+    'tests/host/test_block.c',
+    include_directories: hilt_inc,
+    link_with: block_lib,
+  )
+
+  test('block', test_block)
+
+  test_gpt = executable(
+    'test_gpt',
+    'tests/host/test_gpt.c',
+    include_directories: hilt_inc,
+    link_with: block_lib,
+  )
+
+  # Generate an SD card image from the packing tool and test against the
+  # partition table parser
+  golden_sd = custom_target(
+    'golden-sd.img',
+    input: [mksd, golden_simg],
+    output: 'golden-sd.img',
+    command: [python, '@INPUT0@', '-o', '@OUTPUT@', '@INPUT1@'],
+    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
+  )
+
+  test('gpt', test_gpt, args: [golden_sd, golden_simg])
 endif

@@ -68,10 +68,30 @@ Build outputs are produced in the build/ directory:
   `platform-fw` is given. Needs U-Boot's `binman` on `PATH`.
 - `nor.img` - 32 MiB NOR flash image holding hilt.simg and the platform-fw FIT
    and, when `ascalon-fw` is given, the ascalon-fw FIT
-- `sd.img` - 32 MiB SD card image holding the FITs and simgs, at the same
-   offsets as in the NOR image
+- `sd.img` - 32 MiB SD card image: a GPT disk with a partition each for
+   hilt.simg, the U-Boot environment, the platform-fw FIT and the ascalon-fw
+   FIT
 - `hilt-rom.bin` / `hilt-rom.elf` - bootrom image
 - `hilt-rom_h.hex` / `hilt-rom_l.hex` - bootrom memory files for HAPS
+
+### Boot media layout
+
+In NOR flash the images are at fixed offsets. An SD card has a GPT, with these
+partitions:
+
+| Partition | Name          | Contents               |
+|-----------|---------------|------------------------|
+| 1         | `hilt`        | HILT boot stage SIMG   |
+| 2         | `u-boot-env`  | U-Boot environment     |
+| 3         | `platform-fw` | platform-fw FIT        |
+| 4         | `ascalon-fw`  | ascalon-fw FIT         |
+
+The mask ROM loads the HILT boot stage from the first partition in use,
+whatever its name. HILT finds the partitions of the images it loads by name,
+so their position does not matter to it. The NOR offsets, the partition names
+and the image size limits are defined in `src/include/platform/layout.h`,
+which `tools/mknor.py` and `tools/mksd.py` read to build `nor.img` and
+`sd.img`.
 
 ### Host unit tests
 

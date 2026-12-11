@@ -3,6 +3,8 @@
  * SPDX-FileCopyrightText: 2025-2026 Tenstorrent USA, Inc.
  */
 
+#include <block/block.h>
+#include <block/gpt.h>
 #include <console.h>
 #include <drivers/dwc_ssi.h>
 #include <drivers/sd_card.h>
@@ -45,6 +47,8 @@ static const struct boot_image bootrom_images[] = {
         .load_addr = HILT_BOOT_LOAD_ADDR,
         .max_size = HILT_BOOT_MAX_SIZE,
         .nor_offset = HILT_BOOT_NOR_OFFSET,
+        /* From the first partition in use, as the mask ROM loads it. */
+        .sd_partition = NULL,
     },
 };
 
@@ -64,6 +68,7 @@ static const struct boot_image fsbl_boot_images[] = {
         .fdt_max_size = sizeof(fdt_buffer),
         .max_size = PLATFORM_FW_MAX_SIZE,
         .nor_offset = PLATFORM_FW_NOR_OFFSET,
+        .sd_partition = PLATFORM_FW_SD_PARTITION,
     },
     {
         .name = "ascalon-fw",
@@ -72,6 +77,7 @@ static const struct boot_image fsbl_boot_images[] = {
         .fdt_max_size = sizeof(fdt_buffer),
         .max_size = ASCALON_FW_MAX_SIZE,
         .nor_offset = ASCALON_FW_NOR_OFFSET,
+        .sd_partition = ASCALON_FW_SD_PARTITION,
     },
 };
 
@@ -334,18 +340,48 @@ static int nor_init(struct dwc_ssi *ssi, struct spi_nor *nor)
     return 0;
 }
 
+/* Where an image is on a boot medium. */
+struct image_source {
+    const struct block_dev *dev;
+    uint64_t offset; /* of the start of the image, in bytes */
+    uint64_t size;   /* of the NOR slot or the partition, in bytes */
+};
+
+/* boot_image_read_fn that reads from a struct image_source. */
+static int image_source_read(void *ctx, uint32_t off, void *buf, size_t len)
+{
+    const struct image_source *src = ctx;
+
+    /* Do not read into whatever follows the slot or the partition. */
+    if (off > src->size || len > src->size - off) {
+        return -ERANGE;
+    }
+    return block_read(src->dev, src->offset + off, buf, len);
+}
+
 static struct dwc_ssi ssi;
 static struct spi_nor nor;
 
-static int load_nor_image(void *ctx, uint32_t off, void *buf, size_t len)
+/* NOR flash is a block device with blocks of one byte. */
+static int nor_block_read(void *ctx, uint64_t lba, void *buf, size_t count)
 {
-    return spi_nor_read((const struct spi_nor *)ctx, off, buf, len);
+    return spi_nor_read(ctx, (uint32_t)lba, buf, count);
 }
 
 static int load_image_nor(const struct boot_image *image, uint32_t *entry)
 {
     int rc, shutdown_rc;
     static bool nor_initialized = false;
+    struct block_dev dev = {
+        .ctx = &nor,
+        .block_size = 1,
+        .read = nor_block_read,
+    };
+    struct image_source src = {
+        .dev = &dev,
+        .offset = image->nor_offset,
+        .size = image->max_size,
+    };
 
     if (!nor_initialized) {
         rc = nor_init(&ssi, &nor);
@@ -355,8 +391,10 @@ static int load_image_nor(const struct boot_image *image, uint32_t *entry)
         }
         nor_initialized = true;
     }
+    dev.blocks = nor.size;
 
-    rc = boot_image_load_image(image, &load_nor_image, &nor, entry);
+    printf("%s: NOR offset 0x%x\n", image->name, (unsigned)image->nor_offset);
+    rc = boot_image_load_image(image, &image_source_read, &src, entry);
     if (rc) {
         printf("failed to load boot_images from nor rc=%d\n", rc);
     }
@@ -369,58 +407,12 @@ static int load_image_nor(const struct boot_image *image, uint32_t *entry)
 static struct sdhci sdhci;
 static struct sd_card sd_card;
 
-/*
- * Images are read into place a byte range at a time. Only whole blocks can be
- * read from the card, so the start and the end of a range that do not fall on
- * a block boundary go through this buffer.
- */
+/* For block_read() to read the blocks that an image only partly covers. */
 static uint8_t sd_bounce[SD_BLOCK_SIZE];
 
-static int load_sd_image(void *ctx, uint32_t off, void *buf, size_t len)
+static int sd_block_read(void *ctx, uint64_t lba, void *buf, size_t count)
 {
-    const struct sd_card *card = ctx;
-    uint64_t lba = off / SD_BLOCK_SIZE;
-    size_t head = off % SD_BLOCK_SIZE;
-    uint8_t *dest = buf;
-    size_t blocks, n;
-    int rc;
-
-    /* A range that starts part way through a block. */
-    if (head && len) {
-        rc = sd_card_read_blocks(card, lba, sd_bounce, 1);
-        if (rc) {
-            return rc;
-        }
-        n = SD_BLOCK_SIZE - head;
-        if (n > len) {
-            n = len;
-        }
-        memcpy(dest, sd_bounce + head, n);
-        dest += n;
-        len -= n;
-        lba++;
-    }
-
-    blocks = len / SD_BLOCK_SIZE;
-    if (blocks) {
-        rc = sd_card_read_blocks(card, lba, dest, blocks);
-        if (rc) {
-            return rc;
-        }
-        dest += blocks * SD_BLOCK_SIZE;
-        len -= blocks * SD_BLOCK_SIZE;
-        lba += blocks;
-    }
-
-    /* A range that stops part way through a block. */
-    if (len) {
-        rc = sd_card_read_blocks(card, lba, sd_bounce, 1);
-        if (rc) {
-            return rc;
-        }
-        memcpy(dest, sd_bounce, len);
-    }
-    return 0;
+    return sd_card_read_blocks(ctx, lba, buf, count);
 }
 
 static int sd_init(struct sdhci *host, struct sd_card *card)
@@ -444,13 +436,54 @@ static int sd_init(struct sdhci *host, struct sd_card *card)
     return 0;
 }
 
-/*
- * The SIMGs are at the same offsets on the SD card as they are in NOR flash.
- * This holds until HILT can find them through the partition table.
- */
+/* Find the partition of an image through the partition table of the card. */
+static int sd_find_image(const struct boot_image *image, const struct block_dev *dev,
+                         struct image_source *src)
+{
+    struct gpt_partition part;
+    struct gpt gpt;
+    int rc;
+
+    rc = gpt_open(&gpt, dev);
+    if (rc) {
+        printf("no valid GPT on the SD card rc=%d\n", rc);
+        return rc;
+    }
+    if (gpt.backup) {
+        printf("primary GPT is not valid, using the backup\n");
+    }
+
+    if (image->sd_partition) {
+        rc = gpt_find_partition(&gpt, image->sd_partition, &part);
+    } else {
+        rc = gpt_first_partition(&gpt, &part);
+    }
+    if (rc) {
+        printf("%s: no usable SD partition (%s) rc=%d\n", image->name,
+               image->sd_partition ? image->sd_partition : "first in use", rc);
+        return rc;
+    }
+
+    /* Partitions are numbered from 1, as partitioning tools have them. */
+    printf("%s: SD partition %u, %llu blocks at block %llu\n", image->name,
+           (unsigned)part.index + 1, (unsigned long long)part.blocks,
+           (unsigned long long)part.first_lba);
+    src->dev = dev;
+    src->offset = part.first_lba * SD_BLOCK_SIZE;
+    src->size = part.blocks * SD_BLOCK_SIZE;
+    return 0;
+}
+
 static int load_image_sd(const struct boot_image *image, uint32_t *entry)
 {
     int rc, shutdown_rc;
+    struct image_source src;
+    struct block_dev dev = {
+        .ctx = &sd_card,
+        .block_size = SD_BLOCK_SIZE,
+        .bounce = sd_bounce,
+        .read = sd_block_read,
+    };
 
     /* Shutting the controller down powers the card off, so start over. */
     rc = sd_init(&sdhci, &sd_card);
@@ -458,10 +491,14 @@ static int load_image_sd(const struct boot_image *image, uint32_t *entry)
         printf("SD init failed rc=%d\n", rc);
         return rc;
     }
+    dev.blocks = sd_card.blocks;
 
-    rc = boot_image_load_image(image, &load_sd_image, &sd_card, entry);
-    if (rc) {
-        printf("failed to load boot_images from SD rc=%d\n", rc);
+    rc = sd_find_image(image, &dev, &src);
+    if (!rc) {
+        rc = boot_image_load_image(image, &image_source_read, &src, entry);
+        if (rc) {
+            printf("failed to load boot_images from SD rc=%d\n", rc);
+        }
     }
 
     /* shutdown the SD controller even if the load failed */

@@ -34,8 +34,8 @@ int main(void)
     images = platform_atlantis_boot_images(&count);
     for (size_t i = 0; i < count; i++) {
         uint32_t e = 0;
-        printf("HILT: image %s: load 0x%08x, offset 0x%x\n", images[i].name,
-               (unsigned)images[i].load_addr, (unsigned)images[i].nor_offset);
+        printf("HILT: image %s: load 0x%08x\n", images[i].name,
+               (unsigned)images[i].load_addr);
         rc = platform_atlantis_load_boot_image(&images[i], &e);
         if (rc) {
             printf("failed to load %s rc=%d\n", images[i].name, rc);
