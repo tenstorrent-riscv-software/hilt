@@ -21,6 +21,7 @@
 #include <platform/boot_settings.h>
 #include <platform/clock.h>
 #include <platform/layout.h>
+#include <platform/otp_options.h>
 #include <platform/pinctrl.h>
 #include <platform/reset.h>
 #include <platform/soc_mmr.h>
@@ -233,6 +234,10 @@ void clock_init(void)
             clock_hsio_init(true, boot_settings_get_option(BOOT_OPTIONS_SD_HIGH_SPEED));
             sdio0_enable();
         }
+
+        /* Enable OTP access from bootrom */
+        clock_rcpu_set_cg_enable(SOC_RCPU_BLK_CG_OTP, true);
+        reset_release_rcpu(SOC_RCPU_BLK_RST_OTP);
         return;
     }
 
@@ -268,9 +273,23 @@ void clock_init(void)
     }
 }
 
+static struct otp otp;
+
+static int otp_enable(void)
+{
+    if (!has_otp()) {
+        return 0;
+    }
+
+    /* The RCPU clock is at its final rate by now, and the OTP clock with it. */
+    return otp_init(&otp, OTP_BASE,
+                    otp_clock_frequency(boot_settings_frequency(), is_haps()));
+}
+
 int platform_atlantis_init(void)
 {
-    int rcpu_rc = 0, nocc_rc = 0;
+    int rcpu_rc = 0, nocc_rc = 0, rc = 0;
+
     time_init(rcpu_clock_frequency(boot_settings_frequency(), is_haps()));
 
     reset_release_bus(SOC_BUS_RSTN_NOCC_CLK);
@@ -319,6 +338,12 @@ int platform_atlantis_init(void)
     }
 
     clock_init();
+
+    /* All resets are released and clocks gates opened */
+    rc = otp_enable();
+    if (rc) {
+        printf("Failure initializing the OTP rc=%d\n", rc);
+    }
 
     if (platform_atlantis_is_bootrom()) {
         return 0;
@@ -611,6 +636,10 @@ int platform_atlantis_load_boot_image(const struct boot_image *image, uint32_t *
     int rc;
     if (!image || !entry) {
         return -EINVAL;
+    }
+
+    if (otp_secure_boot_enabled(&otp)) {
+        printf("Secure boot is not supported\n");
     }
 
     switch (get_boot_mode()) {

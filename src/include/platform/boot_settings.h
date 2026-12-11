@@ -90,3 +90,4 @@ bool is_haps(void);
 bool has_pcie(void);
 bool has_hsio(void);
 bool has_mm(void);
+bool has_otp(void);
