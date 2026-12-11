@@ -36,7 +36,7 @@ jobs:
 
       - name: Check clang-format
         run: |
-          git ls-files -z -- '*.c' '*.h' ':!lib/libfdt' \
+          git ls-files -z -- '*.c' '*.h' ':!lib/libfdt' ':!lib/ymodem' \
             | xargs -0 clang-format --dry-run --Werror
 
   build:
