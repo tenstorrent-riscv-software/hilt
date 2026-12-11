@@ -183,6 +183,26 @@ static int load_fit_image(const struct boot_image *image, const char *prop, int 
     return 0;
 }
 
+/*
+ * Is the firmware's entry point inside an image that is to be loaded? A FIT that
+ * cannot be read is left for the load to report.
+ */
+static bool fit_entry_loaded(const struct fit *fit, int cfg, uint32_t entry)
+{
+    static const char *const roles[] = { "firmware", "loadables" };
+    struct fit_image img;
+
+    for (size_t r = 0; r < sizeof(roles) / sizeof(roles[0]); r++) {
+        for (unsigned int i = 0; fit_open_image(fit, cfg, roles[r], i, &img) == FIT_OK;
+             i++) {
+            if (img.has_load && entry >= img.load && entry - img.load < img.data_size) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /* Load the entire fit images from boot media into memory */
 static int load_fit(const struct boot_image *image, boot_image_read_fn read, void *ctx,
                     uint32_t *entry)
@@ -239,6 +259,14 @@ static int load_fit(const struct boot_image *image, boot_image_read_fn read, voi
 
     /* 0 is an invalid entry for HILT: nothing to hand off to. */
     *entry = 0;
+
+    /* Nothing is loaded for an entry point that is not in the code loaded. */
+    st = fit_open_image(&fit, cfg, "firmware", 0, &img);
+    if (st == FIT_OK && img.has_entry && !fit_entry_loaded(&fit, cfg, img.entry)) {
+        printf("%s: entry 0x%08x is not in an image that is loaded\n", image->name,
+               (unsigned)img.entry);
+        return -EINVAL;
+    }
 
     /* First load firmware, there should only be at most 1 */
     rc = load_fit_image(image, "firmware", cfg, read, 0, ctx, &fit, &img);

@@ -107,6 +107,10 @@ static unsigned reads;
 static unsigned data_reads; /* reads of image data, after the FDT */
 static size_t fdt_len;
 
+/* The entry point of the firmware, if it is not where it loads */
+static bool entry_set;
+static uint32_t fw_entry;
+
 static void add_image(void *fdt, const char *name, uint32_t load, uint32_t offset,
                       const uint8_t *data, uint32_t size)
 {
@@ -115,7 +119,8 @@ static void add_image(void *fdt, const char *name, uint32_t load, uint32_t offse
     CHECK(fdt_property_string(fdt, "arch", "riscv") == 0);
     CHECK(fdt_property_string(fdt, "compression", "none") == 0);
     CHECK(fdt_property_u32(fdt, "load", load) == 0);
-    CHECK(fdt_property_u32(fdt, "entry", load) == 0);
+    CHECK(fdt_property_u32(fdt, "entry",
+                           entry_set && !strcmp(name, "fw") ? fw_entry : load) == 0);
     CHECK(fdt_property_u32(fdt, "data-offset", offset) == 0);
     CHECK(fdt_property_u32(fdt, "data-size", size) == 0);
     CHECK(fdt_begin_node(fdt, "hash-1") == 0);
@@ -241,6 +246,37 @@ static void test_fit_load_ok(void)
     CHECK(data_reads == 0);
 }
 
+static void test_fit_entry(void)
+{
+    uint32_t entry;
+
+    /* Inside the firmware, at its first and last byte, and in the loadable */
+    entry_set = true;
+    build_fit(WIN_A, WIN_B);
+    for (size_t i = 0; i < 3; i++) {
+        static const uint32_t at[3] = { WIN_A, WIN_A + FW_SIZE - 1, WIN_B + 4 };
+
+        fw_entry = at[i];
+        build_fit(WIN_A, WIN_B);
+        CHECK(load(&fit_image, &entry) == 0);
+        CHECK(entry == at[i]);
+    }
+
+    /* One byte past the firmware, and one byte before it, in the window but not
+     * in an image: nothing is read or written */
+    for (size_t i = 0; i < 4; i++) {
+        static const uint32_t at[4] = { WIN_A + FW_SIZE, WIN_A + 0x4000,
+                                        WIN_B + EXTRA_SIZE, 0 };
+
+        fw_entry = at[i];
+        build_fit(WIN_A, WIN_B);
+        CHECK(load(&fit_image, &entry) == -EINVAL);
+        CHECK(data_reads == 0);
+        CHECK(untouched(mem_a, WIN_A_SIZE) && untouched(mem_b, WIN_B_SIZE));
+    }
+    entry_set = false;
+}
+
 static void *map_at(uint32_t addr, size_t size)
 {
     void *p = mmap((void *)(uintptr_t)addr, size, PROT_READ | PROT_WRITE,
@@ -267,6 +303,7 @@ int main(void)
         return failures ? 1 : SKIP;
     }
     test_fit_load_ok();
+    test_fit_entry();
 
     if (failures) {
         fprintf(stderr, "%d failures\n", failures);
