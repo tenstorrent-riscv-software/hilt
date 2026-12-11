@@ -13,7 +13,9 @@
 #include <drivers/uart_dw_16550.h>
 #include <errno.h>
 #include <image/boot_image.h>
+#include <image/load_window.h>
 #include <image/simg.h>
+#include <image/uart_boot.h>
 #include <mmio.h>
 #include <platform/atlantis.h>
 #include <platform/boot_settings.h>
@@ -38,20 +40,25 @@ bool platform_atlantis_is_bootrom(void)
     return (uintptr_t)__is_bootrom != 0;
 }
 
-/* Images to be loaded by the HILT bootrom. */
+/*
+ * Images to be loaded by the HILT bootrom. The SD partition is NULL: the first one in
+ * use, as the mask ROM loads it.
+ */
+#define BOOTROM_HILT_IMAGE                   \
+    {                                        \
+        .name = "hilt",                      \
+        .is_fit = false,                     \
+        .simg.type = SIMG_PAYLOAD_HILT_BOOT, \
+        .simg.exec = true,                   \
+        .simg.domain = SIMG_DOMAIN_ZSBL,     \
+        .load_addr = HILT_BOOT_LOAD_ADDR,    \
+        .max_size = HILT_BOOT_MAX_SIZE,      \
+        .nor_offset = HILT_BOOT_NOR_OFFSET,  \
+        .sd_partition = NULL,                \
+    }
+
 static const struct boot_image bootrom_images[] = {
-    {
-        .name = "hilt",
-        .is_fit = false,
-        .simg.type = SIMG_PAYLOAD_HILT_BOOT,
-        .simg.exec = true,
-        .simg.domain = SIMG_DOMAIN_ZSBL,
-        .load_addr = HILT_BOOT_LOAD_ADDR,
-        .max_size = HILT_BOOT_MAX_SIZE,
-        .nor_offset = HILT_BOOT_NOR_OFFSET,
-        /* From the first partition in use, as the mask ROM loads it. */
-        .sd_partition = NULL,
-    },
+    BOOTROM_HILT_IMAGE,
 };
 
 /*
@@ -61,17 +68,23 @@ static const struct boot_image bootrom_images[] = {
 #define PLATFORM_FW_FDT_MAX_SIZE 0x1000
 static uint8_t fdt_buffer[PLATFORM_FW_FDT_MAX_SIZE] __attribute__((aligned(8)));
 
+static bool platform_fw_load_ok(uint32_t addr, size_t size);
+
+#define PLATFORM_FW_IMAGE                         \
+    {                                             \
+        .name = "platform-fw",                    \
+        .is_fit = true,                           \
+        .load_addr = (uintptr_t)fdt_buffer,       \
+        .fdt_max_size = sizeof(fdt_buffer),       \
+        .max_size = PLATFORM_FW_MAX_SIZE,         \
+        .nor_offset = PLATFORM_FW_NOR_OFFSET,     \
+        .sd_partition = PLATFORM_FW_SD_PARTITION, \
+        .load_ok = platform_fw_load_ok,           \
+    }
+
 /* Images to be loaded by the HILT boot stage */
 static const struct boot_image fsbl_boot_images[] = {
-    {
-        .name = "platform-fw",
-        .is_fit = true,
-        .load_addr = (uintptr_t)fdt_buffer,
-        .fdt_max_size = sizeof(fdt_buffer),
-        .max_size = PLATFORM_FW_MAX_SIZE,
-        .nor_offset = PLATFORM_FW_NOR_OFFSET,
-        .sd_partition = PLATFORM_FW_SD_PARTITION,
-    },
+    PLATFORM_FW_IMAGE,
     {
         .name = "ascalon-fw",
         .is_fit = true,
@@ -83,11 +96,26 @@ static const struct boot_image fsbl_boot_images[] = {
     },
 };
 
+/*
+ * Over the UART the SRAM stage is sent the platform firmware FIT. The ascalon-fw
+ * FIT is left out for now: where it may load to has not been decided, and an
+ * image with no load_ok would be written anywhere in the address space. It is
+ * added here with a load_ok once that is defined. NOR and SD still load it.
+ */
+static const struct boot_image fsbl_uart_images[] = {
+    PLATFORM_FW_IMAGE,
+};
+
 const struct boot_image *platform_atlantis_boot_images(size_t *count)
 {
     if (platform_atlantis_is_bootrom()) {
+        /* The bootrom takes the HILT SIMG; the stage it runs takes the rest. */
         *count = sizeof(bootrom_images) / sizeof(bootrom_images[0]);
         return bootrom_images;
+    }
+    if (get_boot_mode() == SOC_RCPU_BOOT_MODE_SEL_UART) {
+        *count = sizeof(fsbl_uart_images) / sizeof(fsbl_uart_images[0]);
+        return fsbl_uart_images;
     }
     *count = sizeof(fsbl_boot_images) / sizeof(fsbl_boot_images[0]);
     return fsbl_boot_images;
@@ -495,6 +523,42 @@ static int load_image_sd(const struct boot_image *image, uint32_t *entry)
 extern char __avail_sram_start[] __attribute__((weak));
 extern char __avail_sram_end[] __attribute__((weak));
 
+/*
+ * Where platform firmware may be loaded to: the SRAM HILT is not using, and
+ * the CPL SRAM. An image must fit entirely in one of them. DDR is not one: it
+ * is not written until the platform says where, and when it is ready. This
+ * applies to the boot media as well as the UART.
+ *
+ * The CPL SRAM takes 8, 16 and 32 bit accesses, so an image may be written to
+ * it at any alignment, by whatever copies it, with no word buffering.
+ */
+static bool platform_fw_load_ok(uint32_t addr, size_t size)
+{
+    const struct load_window windows[] = {
+        {
+            .base = (uint32_t)(uintptr_t)__avail_sram_start,
+            .size =
+                (uint32_t)((uintptr_t)__avail_sram_end - (uintptr_t)__avail_sram_start),
+        },
+        { .base = CPL_SRAM_BASE, .size = CPL_SRAM_SIZE },
+    };
+
+    return load_windows_ok(windows, sizeof(windows) / sizeof(windows[0]), addr, size);
+}
+
+/* Take the image over the UART0, which is the console too. */
+static int load_image_uart(const struct boot_image *image, uint32_t *entry)
+{
+    const struct uart_boot cfg = {
+        .uart = UART0_BASE,
+        .sram_start = (uintptr_t)__avail_sram_start,
+        .sram_end = (uintptr_t)__avail_sram_end,
+        .simg = platform_atlantis_is_bootrom(),
+    };
+
+    return boot_image_load_uart(image, &cfg, entry);
+}
+
 int platform_atlantis_load_boot_image(const struct boot_image *image, uint32_t *entry)
 {
     int rc;
@@ -509,8 +573,10 @@ int platform_atlantis_load_boot_image(const struct boot_image *image, uint32_t *
     case SOC_RCPU_BOOT_MODE_SEL_SD:
         rc = load_image_sd(image, entry);
         break;
+    case SOC_RCPU_BOOT_MODE_SEL_UART:
+        rc = load_image_uart(image, entry);
+        break;
     default:
-        /* UART boot is not supported in HILT yet */
         rc = -EINVAL;
         break;
     }
