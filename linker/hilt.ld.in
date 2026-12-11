@@ -72,6 +72,8 @@ SECTIONS
         PROVIDE(__rodata_start = .);
         *(.rodata*)
         *(.srodata*)
+        /* .data is loaded after this, and copied a word at a time */
+        . = ALIGN(4);
     } > REGION_TEXT
     . = ALIGN(4);
     PROVIDE(__rodata_end = .);
