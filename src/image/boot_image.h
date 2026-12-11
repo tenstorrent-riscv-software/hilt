@@ -33,6 +33,8 @@ struct boot_image {
      * it.
      */
     const char *sd_partition;
+    /* FIT only: may [addr, addr + size) be loaded to? NULL allows any address. */
+    bool (*load_ok)(uint32_t addr, size_t size);
 };
 
 /* Get the entry point for a boot image */
