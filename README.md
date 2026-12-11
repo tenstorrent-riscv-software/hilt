@@ -95,8 +95,8 @@ The generated NOR and SD card images can be tested on the `tt-atlantis`
 machine of the Tenstorrent QEMU fork. It requires a QEMU build at ../out/qemu;
 set `QEMU_BUILD` to use a build somewhere else. The HILT bootrom image,
 `build/hilt-rom.bin`, is loaded into the RCPU boot ROM. It loads HILT from the
-boot medium and hands off execution to it. The test boots from the NOR image
-and then from the SD card image.
+boot medium and hands off execution to it. The test boots from the NOR image,
+then from the SD card image and then over the UART.
 
 ```sh
 ./tests/target/run-qemu-boot.sh
@@ -107,6 +107,14 @@ Set `BOOT_MODES` to test only one of them:
 ```sh
 BOOT_MODES=sd ./tests/target/run-qemu-boot.sh
 ```
+
+The UART boot makes the bootrom wait on the RCPU console for `hilt.simg` to be
+sent with YMODEM. The boot stage then waits for the platform firmware FIT, which
+is sent the same way, from `platform-fw-qemu.fit` unless `PLATFORM_FW_FIT` names
+another, and has to hand off to it. The test sends them with `sb` from lrzsz.
+Set `YMODEM_SEND` to use another sender, which is run as `$YMODEM_SEND <tty>
+<file>`, such as `ymodem_send`. A second UART boot, `uart-retry`, first sends
+the boot stage a file that is not a FIT, which it has to refuse and ask for again.
 
 CI runs this test on every change, against a prebuilt QEMU that is published
 as a release by the CI of the QEMU branch. The same build can be used locally:

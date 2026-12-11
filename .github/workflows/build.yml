@@ -160,6 +160,8 @@ jobs:
             build/sd.img
             build/nor-qemu.img
             build/sd-qemu.img
+            build/hilt.simg
+            build/platform-fw-qemu.fit
           if-no-files-found: error
 
   # Boot the images the build job produced on the tt-atlantis QEMU machine.
@@ -182,7 +184,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libglib2.0-0t64 xz-utils
+            libglib2.0-0t64 xz-utils lrzsz
 
       # A prebuilt qemu-system-riscv64 with the tt-atlantis machine, published
       # as a rolling release by the CI of the QEMU branch it is built from.
