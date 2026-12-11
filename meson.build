@@ -358,6 +358,17 @@ else
 
   test('crc32', test_crc32)
 
+  test_boot_image = executable(
+    'test_boot_image',
+    'tests/host/test_boot_image.c',
+    include_directories: hilt_inc,
+    c_args: ['-DENABLE_FDT'],
+    dependencies: libfdt_dep,
+    link_with: image_lib,
+  )
+
+  test('boot_image', test_boot_image, args: [golden_simg])
+
   test_fit = executable(
     'test_fit',
     'tests/host/test_fit.c',

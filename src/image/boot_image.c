@@ -10,25 +10,11 @@
 #include <stdio.h>
 #include <types.h>
 
-int load_simg(const struct boot_image *image, boot_image_read_fn read, void *ctx,
-              uint32_t *entry)
+/* Check the header of a SIMG against what the image expects of it. */
+static int check_simg_header(const struct boot_image *image,
+                             const struct simg_header *hdr)
 {
-    uint32_t offset = image->nor_offset;
-    uint8_t *dest = (uint8_t *)image->load_addr;
-    struct simg_header *hdr = (struct simg_header *)dest;
     enum simg_status st;
-    uint64_t rest;
-    int rc;
-
-    if (image->max_size < SIMG_HEADER_SIZE + SIMG_SIGNATURE_SIZE) {
-        return -EINVAL;
-    }
-
-    rc = read(ctx, offset, hdr, SIMG_HEADER_SIZE);
-    if (rc) {
-        printf("%s: header read failed: %d\n", image->name, rc);
-        return rc;
-    }
 
     st = simg_validate_header(hdr);
     if (st == SIMG_OK) {
@@ -42,18 +28,20 @@ int load_simg(const struct boot_image *image, boot_image_read_fn read, void *ctx
         return -EBADMSG;
     }
 
-    rest = hdr->payload_length + SIMG_SIGNATURE_SIZE;
     if (hdr->payload_length > image->max_size - SIMG_HEADER_SIZE - SIMG_SIGNATURE_SIZE) {
         printf("%s: %u byte payload does not fit the 0x%x byte slot\n", image->name,
                (unsigned)hdr->payload_length, (unsigned)image->max_size);
         return -ENOSPC;
     }
+    return 0;
+}
 
-    rc = read(ctx, offset + SIMG_HEADER_SIZE, dest + SIMG_HEADER_SIZE, (size_t)rest);
-    if (rc) {
-        printf("%s: payload read failed: %d\n", image->name, rc);
-        return rc;
-    }
+/* Check the payload of a SIMG in memory at load_addr and set the entry. */
+static int check_simg_payload(const struct boot_image *image, uint32_t *entry)
+{
+    const uint8_t *dest = (const uint8_t *)image->load_addr;
+    const struct simg_header *hdr = (const struct simg_header *)dest;
+    enum simg_status st;
 
     st = simg_verify_payload_crc(hdr, dest + SIMG_HEADER_SIZE,
                                  (size_t)hdr->payload_length);
@@ -73,6 +61,73 @@ int load_simg(const struct boot_image *image, boot_image_read_fn read, void *ctx
     printf("%s: %u bytes loaded to 0x%08x, CRC ok\n", image->name,
            (unsigned)hdr->payload_length, (unsigned)image->load_addr);
     return 0;
+}
+
+int load_simg(const struct boot_image *image, boot_image_read_fn read, void *ctx,
+              uint32_t *entry)
+{
+    uint32_t offset = image->nor_offset;
+    uint8_t *dest = (uint8_t *)image->load_addr;
+    struct simg_header *hdr = (struct simg_header *)dest;
+    int rc;
+
+    if (image->max_size < SIMG_HEADER_SIZE + SIMG_SIGNATURE_SIZE) {
+        return -EINVAL;
+    }
+
+    rc = read(ctx, offset, hdr, SIMG_HEADER_SIZE);
+    if (rc) {
+        printf("%s: header read failed: %d\n", image->name, rc);
+        return rc;
+    }
+
+    rc = check_simg_header(image, hdr);
+    if (rc) {
+        return rc;
+    }
+
+    rc = read(ctx, offset + SIMG_HEADER_SIZE, dest + SIMG_HEADER_SIZE,
+              (size_t)(hdr->payload_length + SIMG_SIGNATURE_SIZE));
+    if (rc) {
+        printf("%s: payload read failed: %d\n", image->name, rc);
+        return rc;
+    }
+
+    return check_simg_payload(image, entry);
+}
+
+int boot_image_check_simg(const struct boot_image *image, size_t len, uint32_t *entry)
+{
+    const struct simg_header *hdr;
+    int rc;
+
+    if (!image || !entry || image->is_fit) {
+        return -EINVAL;
+    }
+    if (image->max_size < SIMG_HEADER_SIZE + SIMG_SIGNATURE_SIZE ||
+        len > image->max_size) {
+        return -EINVAL;
+    }
+    if (len < SIMG_HEADER_SIZE) {
+        printf("%s: %u bytes is too short for a SIMG header\n", image->name,
+               (unsigned)len);
+        return -EBADMSG;
+    }
+
+    hdr = (const struct simg_header *)image->load_addr;
+    rc = check_simg_header(image, hdr);
+    if (rc) {
+        return rc;
+    }
+
+    /* The sender may pad the file out to a whole block. */
+    if (len < SIMG_HEADER_SIZE + hdr->payload_length + SIMG_SIGNATURE_SIZE) {
+        printf("%s: %u bytes is too short for the %u byte payload\n", image->name,
+               (unsigned)len, (unsigned)hdr->payload_length);
+        return -EBADMSG;
+    }
+
+    return check_simg_payload(image, entry);
 }
 
 static int fit_errno(enum fit_status st)
