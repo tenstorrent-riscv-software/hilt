@@ -19,6 +19,7 @@
 #include <platform/boot_settings.h>
 #include <platform/clock.h>
 #include <platform/layout.h>
+#include <platform/otp.h>
 #include <platform/reset.h>
 #include <platform/soc_mmr.h>
 #include <stdio.h>
@@ -218,6 +219,20 @@ void clock_init(void)
     clock_device_init();
 }
 
+static void otp_init(void)
+{
+    if (!has_hsio()) {
+        return;
+    }
+
+    /*
+     * The OTP controller comes out of power on with its clock gated and held
+     * in reset. It loads the shadow registers once the reset is released.
+     */
+    clock_rcpu_set_cg_enable(SOC_RCPU_BLK_CG_OTP, true);
+    reset_release_rcpu(SOC_RCPU_BLK_RST_OTP);
+}
+
 int platform_atlantis_init(void)
 {
     int rcpu_rc = 0, nocc_rc = 0;
@@ -238,6 +253,8 @@ int platform_atlantis_init(void)
         rcpu_rc = clock_rcpu_init(boot_settings_frequency(), is_haps());
         nocc_rc = clock_nocc_init();
     }
+
+    otp_init();
 
     /* Ignore failing uart_init for now until postcodes are added */
     uart_dw_16550_init(UART0_BASE,
