@@ -2,12 +2,18 @@
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 Tenstorrent USA, Inc.
  *
- * Vendored from the standalone ymodem library, unchanged (commit 3403fd8).
- * Only the receiver is used by HILT. Excluded from clang-format like the other
- * code in lib/.
+ * Vendored from the standalone ymodem library (commit 3403fd8). Only the
+ * receiver is used by HILT. Excluded from clang-format like the other code in
+ * lib/.
+ *
+ * Changed from upstream by HILT:
+ *  - ymodem_receive()'s packet buffer is word aligned.
+ *  - parse_header() reads the announced size within the block, not with
+ *    strtol(), which needs a terminator that the sender may leave out.
  */
 #include "ymodem.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -292,8 +298,23 @@ static int parse_header(const uint8_t *b, size_t n, char *name, size_t cap,
 		return -1;
 	memcpy(name, b, len + 1);
 	*size = -1;
-	if (len + 1 < n && b[len + 1] >= '0' && b[len + 1] <= '9')
-		*size = strtol((const char *)b + len + 1, NULL, 10);
+	/* The size is decimal digits, possibly followed by more fields. Stop
+	 * at the first other byte or at the end of the block: nothing says the
+	 * sender ended the digits with a NUL. A size too big for a long is
+	 * clamped, which the receive policy refuses for being too large. */
+	if (len + 1 < n && b[len + 1] >= '0' && b[len + 1] <= '9') {
+		long v = 0;
+		for (size_t i = len + 1; i < n && b[i] >= '0' && b[i] <= '9';
+		     i++) {
+			int d = b[i] - '0';
+			if (v > (LONG_MAX - d) / 10) {
+				v = LONG_MAX;
+				break;
+			}
+			v = v * 10 + d;
+		}
+		*size = v;
+	}
 	return 0;
 }
 
