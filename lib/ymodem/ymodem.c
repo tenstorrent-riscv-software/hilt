@@ -10,6 +10,7 @@
  *  - ymodem_receive()'s packet buffer is word aligned.
  *  - parse_header() reads the announced size within the block, not with
  *    strtol(), which needs a terminator that the sender may leave out.
+ *  - ack() drops what is queued before it sends the ACK, not after.
  */
 #include "ymodem.h"
 
@@ -168,13 +169,15 @@ static void drain(sess_t *s)
  * next yet, so anything already queued is a duplicate of the packet being
  * ACKed. Answering it would put a second ACK on the line, which the sender
  * takes for the ACK of the next packet, so it runs a packet ahead and the two
- * ends fall out of step. lrzsz's rz throws it away for the same reason. */
+ * ends fall out of step. lrzsz's rz throws it away for the same reason.
+ *
+ * It is thrown away before the ACK is sent. Once the ACK is out the sender may
+ * answer it at once, and what is then queued is the next packet, or the end of
+ * the batch, which must not be dropped. */
 static int ack(sess_t *s)
 {
-	int r = put1(s, ACK);
-
 	drain(s);
-	return r;
+	return put1(s, ACK);
 }
 
 /* Discard line noise until the line is quiet. */
