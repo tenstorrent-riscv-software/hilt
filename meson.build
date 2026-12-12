@@ -402,6 +402,15 @@ else
 
   test('crc32', test_crc32)
 
+  # The size that the YMODEM receiver takes from the header block
+  test_ymodem_header = executable(
+    'test_ymodem_header',
+    ['tests/host/test_ymodem_header.c', 'lib/ymodem/ymodem.c'],
+    include_directories: include_directories('lib/ymodem'),
+  )
+
+  test('ymodem_header', test_ymodem_header)
+
   test_fit = executable(
     'test_fit',
     'tests/host/test_fit.c',
