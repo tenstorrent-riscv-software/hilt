@@ -402,6 +402,15 @@ else
 
   test('ymodem_header', test_ymodem_header)
 
+  # What the receiver drops from the line around an ACK
+  test_ymodem_ack = executable(
+    'test_ymodem_ack',
+    ['tests/host/test_ymodem_ack.c', 'lib/ymodem/ymodem.c'],
+    include_directories: include_directories('lib/ymodem'),
+  )
+
+  test('ymodem_ack', test_ymodem_ack)
+
   test_fit = executable(
     'test_fit',
     'tests/host/test_fit.c',
