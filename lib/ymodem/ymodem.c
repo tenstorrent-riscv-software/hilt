@@ -11,6 +11,8 @@
  *  - parse_header() reads the announced size within the block, not with
  *    strtol(), which needs a terminator that the sender may leave out.
  *  - ack() drops what is queued before it sends the ACK, not after.
+ *  - Once a file is received, the wait for the next header, or for the end of
+ *    the batch, is bounded by the retries of a packet, not by start_retries.
  */
 #include "ymodem.h"
 
@@ -346,7 +348,13 @@ int ymodem_receive(const ymodem_io_t *io, const ymodem_rx_t *rx,
 	for (;;) { /* one iteration per file; final iteration is end-of-batch */
 		char name[YMODEM_MAX_FILENAME];
 		long size;
-		unsigned tries = 0, max = s.start;
+		/* Waiting for the sender to start may be as long as the caller
+		 * says. Once a file is in, what is awaited is the next header
+		 * or the end of the batch, from a sender that has just been
+		 * heard from, so it is only given the retries of a packet. A
+		 * sender that is gone then fails the transfer, instead of
+		 * leaving the caller here for the whole start budget. */
+		unsigned tries = 0, max = nfiles ? s.retries : s.start;
 
 		/* Block 0 */
 		for (;;) {
@@ -370,8 +378,15 @@ int ymodem_receive(const ymodem_io_t *io, const ymodem_rx_t *rx,
 				break;
 			}
 			if (r == PK_EOT) {
+				/* A repeated EOT is no progress: count it, so a
+				 * peer that only sends EOT cannot hold the
+				 * receiver here for ever. */
 				if (ack(&s))
 					return YMODEM_ERR_IO;
+				if (++tries >= max) {
+					abort_xfer(&s);
+					return YMODEM_ERR_TIMEOUT;
+				}
 				continue;
 			}
 			if (r == PK_CAN) {
@@ -390,8 +405,7 @@ int ymodem_receive(const ymodem_io_t *io, const ymodem_rx_t *rx,
 		}
 
 		if (buf[0] == 0) { /* empty name: end of batch */
-			put1(&s, ACK);
-			return YMODEM_OK;
+			return put1(&s, ACK) ? YMODEM_ERR_IO : YMODEM_OK;
 		}
 		if (parse_header(buf, len, name, sizeof name, &size) < 0) {
 			abort_xfer(&s);
