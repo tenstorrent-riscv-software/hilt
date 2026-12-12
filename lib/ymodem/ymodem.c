@@ -13,6 +13,8 @@
  *  - ack() drops what is queued before it sends the ACK, not after.
  *  - Once a file is received, the wait for the next header, or for the end of
  *    the batch, is bounded by the retries of a packet, not by start_retries.
+ *    So is the wait for the first data packet after a header is accepted.
+ *    start_retries is only for the wait for the first header.
  */
 #include "ymodem.h"
 
@@ -440,11 +442,13 @@ int ymodem_receive(const ymodem_io_t *io, const ymodem_rx_t *rx,
 				break;
 			}
 			int r = rx_packet(&s, buf, &len, &seq, s.timeout);
-			/* Until the first data packet is in, we are still
-			 * negotiating: every 'C' invites a fresh header/data
-			 * attempt, so be as patient as when waiting for the
-			 * sender to start at all. */
-			unsigned limit = got_first ? s.retries : s.start;
+			/* The header has been accepted, so the sender is there
+			 * and has its first data packet to send. Until it is in,
+			 * every 'C' invites a fresh header/data attempt, but
+			 * only as many as the retries of a packet: a sender that
+			 * disappears now must fail the transfer, not hold it for
+			 * the start budget, which may be unlimited. */
+			unsigned limit = s.retries;
 
 			if (r == PK_OK) {
 				if (seq == expected) {
