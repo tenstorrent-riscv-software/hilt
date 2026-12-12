@@ -6,7 +6,8 @@
  * ACK. A sender that answers at once, as one on a fast link does, must not
  * have its next packet thrown away by the drain that goes with the ACK, and
  * a duplicate of the packet being ACKed must be thrown away and not answered.
- * Also how long it waits for the end of the batch from a sender that is gone.
+ * Also how long it waits for the next thing from a sender that is gone: the
+ * end of the batch, or the first data packet after a header.
  */
 
 #include <stdio.h>
@@ -35,6 +36,8 @@ static size_t got_len;
 static int vanish;               /* the sender is gone after the end of file */
 static unsigned crc_reqs;        /* the 'C's the receiver has sent */
 static unsigned crc_reqs_at_eof; /* and how many there were at the end of file */
+static int vanish_hdr;           /* the sender is gone after its header is ACKed */
+static unsigned crc_reqs_at_hdr; /* the 'C's there were when the header was ACKed */
 
 static void enq(const void *p, size_t n)
 {
@@ -97,8 +100,11 @@ static int io_write(void *ctx, const uint8_t *buf, size_t len)
         case ACK:
             acks++;
             if (phase == 1) { /* the header: the data, and again */
-                enq_pkt(1, "hello", 5, 0x1a);
-                enq_pkt(1, "hello", 5, 0x1a);
+                crc_reqs_at_hdr = crc_reqs;
+                if (!vanish_hdr) {
+                    enq_pkt(1, "hello", 5, 0x1a);
+                    enq_pkt(1, "hello", 5, 0x1a);
+                }
                 phase = 2;
             } else if (phase == 2) { /* the data: end of file */
                 uint8_t eot = EOT;
@@ -153,7 +159,8 @@ static void reset(void)
     q_len = q_pos = 0;
     phase = acks = 0;
     got_len = 0;
-    crc_reqs = crc_reqs_at_eof = 0;
+    crc_reqs = crc_reqs_at_eof = crc_reqs_at_hdr = 0;
+    vanish = vanish_hdr = 0;
 }
 
 int main(void)
@@ -181,6 +188,18 @@ int main(void)
     CHECK(rc == YMODEM_ERR_TIMEOUT);
     CHECK(got_len == 5 && memcmp(got, "hello", 5) == 0);
     CHECK(crc_reqs - crc_reqs_at_eof <= opts.retries);
+
+    /*
+     * And one that is gone after its header is ACKed: no file arrives, and
+     * the receiver gives up after the retries of a packet, as for the end of
+     * the batch, and not after the start budget.
+     */
+    reset();
+    vanish_hdr = 1;
+    rc = ymodem_receive(&io, &rx, &opts);
+    CHECK(rc == YMODEM_ERR_TIMEOUT);
+    CHECK(got_len == 0);
+    CHECK(crc_reqs - crc_reqs_at_hdr <= opts.retries);
 
     if (failures) {
         fprintf(stderr, "%d failures (rc %d, %d ACKs)\n", failures, rc, acks);
