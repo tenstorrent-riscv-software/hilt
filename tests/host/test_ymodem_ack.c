@@ -6,6 +6,7 @@
  * ACK. A sender that answers at once, as one on a fast link does, must not
  * have its next packet thrown away by the drain that goes with the ACK, and
  * a duplicate of the packet being ACKed must be thrown away and not answered.
+ * Also how long it waits for the end of the batch from a sender that is gone.
  */
 
 #include <stdio.h>
@@ -31,6 +32,9 @@ static size_t q_len, q_pos;
 static int phase, acks;
 static char got[16];
 static size_t got_len;
+static int vanish;               /* the sender is gone after the end of file */
+static unsigned crc_reqs;        /* the 'C's the receiver has sent */
+static unsigned crc_reqs_at_eof; /* and how many there were at the end of file */
 
 static void enq(const void *p, size_t n)
 {
@@ -81,6 +85,7 @@ static int io_write(void *ctx, const uint8_t *buf, size_t len)
     for (size_t i = 0; i < len; i++) {
         switch (buf[i]) {
         case 'C':
+            crc_reqs++;
             if (phase == 0) {
                 enq_pkt(0,
                         "fw\0"
@@ -100,7 +105,10 @@ static int io_write(void *ctx, const uint8_t *buf, size_t len)
                 enq(&eot, 1);
                 phase = 3;
             } else if (phase == 4) { /* the end of file: end of batch */
-                enq_pkt(0, "", 0, 0);
+                crc_reqs_at_eof = crc_reqs;
+                if (!vanish) {
+                    enq_pkt(0, "", 0, 0);
+                }
                 phase = 5;
             }
             break;
@@ -140,6 +148,14 @@ static void rx_close(void *ctx, int ok)
     (void)ok;
 }
 
+static void reset(void)
+{
+    q_len = q_pos = 0;
+    phase = acks = 0;
+    got_len = 0;
+    crc_reqs = crc_reqs_at_eof = 0;
+}
+
 int main(void)
 {
     ymodem_io_t io = { NULL, io_read, io_write };
@@ -151,6 +167,20 @@ int main(void)
     CHECK(got_len == 5 && memcmp(got, "hello", 5) == 0);
     /* The header, the data once, the end of file and the end of batch. */
     CHECK(acks == 4);
+
+    /*
+     * A sender that is gone after the end of file. The receiver waits as long
+     * as it is told for a sender to start, but for the end of the batch only
+     * for the retries of a packet: it has the file, and it was not told that
+     * there is more.
+     */
+    reset();
+    vanish = 1;
+    opts.start_retries = 100000;
+    rc = ymodem_receive(&io, &rx, &opts);
+    CHECK(rc == YMODEM_ERR_TIMEOUT);
+    CHECK(got_len == 5 && memcmp(got, "hello", 5) == 0);
+    CHECK(crc_reqs - crc_reqs_at_eof <= opts.retries);
 
     if (failures) {
         fprintf(stderr, "%d failures (rc %d, %d ACKs)\n", failures, rc, acks);
