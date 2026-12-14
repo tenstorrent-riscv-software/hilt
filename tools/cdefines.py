@@ -22,3 +22,11 @@ def read_defines(path: str) -> dict:
                     for m in map(_DEFINE_RE.match, f) if m}
     except OSError as e:
         sys.exit(f"mknor: {e}")
+
+
+def read_names(defines: dict, prefix: str) -> dict:
+    """value -> name, for the defines that start with `prefix`. The name is
+    the rest of the define in lower case with dashes: PLATFORM_HAPS_BOOT is
+    haps-boot."""
+    return {value: name[len(prefix):].lower().replace("_", "-")
+            for name, value in defines.items() if name.startswith(prefix)}
