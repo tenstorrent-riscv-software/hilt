@@ -233,9 +233,45 @@ static void otp_init(void)
     reset_release_rcpu(SOC_RCPU_BLK_RST_OTP);
 }
 
+static int get_baud(void)
+{
+    if (boot_settings_get_flag(BOOT_SETTINGS_FLAGS_OVERRIDE_BAUD)) {
+        /* If the baud is overriden in the boot settings use it */
+        return boot_settings_baud();
+    } else if (has_hsio()) {
+        /* If the platform has OTP try to use the same baud as the ZSBL */
+        if (otp_boot_option(OTP_BOOT_OPTION_UART_FULL_SPEED)) {
+            return 115200;
+        } else {
+            return 9600;
+        }
+    } else {
+        return boot_settings_baud();
+    }
+}
+
+static int platform_console_init(uint32_t base)
+{
+    uint32_t baud;
+    int rc;
+
+    baud = get_baud();
+
+    rc = uart_dw_16550_init(base,
+                       uart_clock_frequency(boot_settings_frequency(), is_haps()),
+                       baud);
+
+    /*
+     * Initialize the console even if uart_init failed to prevent printf()
+     * from writing to address 0x0
+     */
+    console_init(baud);
+    return rc;
+}
+
 int platform_atlantis_init(void)
 {
-    int rcpu_rc = 0, nocc_rc = 0;
+    int rcpu_rc = 0, nocc_rc = 0, uart_rc = 0;
     time_init(rcpu_clock_frequency(boot_settings_frequency(), is_haps()));
 
     reset_release_bus(SOC_BUS_RSTN_NOCC_CLK);
@@ -256,16 +292,7 @@ int platform_atlantis_init(void)
 
     otp_init();
 
-    /* Ignore failing uart_init for now until postcodes are added */
-    uart_dw_16550_init(UART0_BASE,
-                       uart_clock_frequency(boot_settings_frequency(), is_haps()),
-                       boot_settings_baud());
-
-    /*
-     * Initialize the console even if uart_init failed to prevent printf()
-     * from writing to address 0x0
-     */
-    console_init(UART0_BASE);
+    uart_rc = platform_console_init(UART0_BASE);
 
     /* Print the errors now that the UART is up */
     if (!boot_settings_valid()) {
@@ -277,15 +304,21 @@ int platform_atlantis_init(void)
     if (nocc_rc) {
         printf("Failure initializing the NOCC clocks rc=%d\n", nocc_rc);
     }
+    if (uart_rc) {
+        printf("Failure initializing the UART0 console rc=%d\n", uart_rc);
+    }
 
     clock_init();
 
     if (!platform_atlantis_is_bootrom()) {
         firewall_enable_access();
         /* Enable UART1 for Ascalon */
-        uart_dw_16550_init(UART1_BASE,
+        uart_rc = uart_dw_16550_init(UART1_BASE,
                            uart_clock_frequency(boot_settings_frequency(), is_haps()),
-                           boot_settings_baud());
+                           get_baud());
+        if (uart_rc) {
+            printf("Failure initializing the UART1 console rc=%d\n", uart_rc);
+        }
     }
 
     return 0;
