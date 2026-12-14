@@ -34,3 +34,16 @@ def read_defines(path: str) -> dict:
                 value = 1 << int(match["bit"])
             defines[match["name"]] = value
     return defines
+
+
+def read_names(defines: dict, prefix: str) -> dict:
+    """value -> name, for the defines that start with `prefix`. The name is
+    the rest of the define in lower case with dashes: PLATFORM_HAPS_BOOT is
+    haps-boot."""
+    names = {}
+    for define, value in defines.items():
+        if not define.startswith(prefix):
+            continue
+        name = define[len(prefix):]
+        names[value] = name.lower().replace("_", "-")
+    return names
