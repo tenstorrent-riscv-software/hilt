@@ -9,11 +9,18 @@
 #
 # Usage:
 #     tools/bset.py show build/hilt.simg
+#     tools/bset.py set build/hilt.simg baud=115200 platform=slt
+#     tools/bset.py set build/hilt.simg options=no-watchdog -o new.simg
 
 import argparse
+import errno
+import hashlib
 import os
+import shutil
 import struct
 import sys
+import tempfile
+import zlib
 
 from cdefines import read_defines, read_names
 from mksimg import (
@@ -21,6 +28,7 @@ from mksimg import (
     SIMG_HEADER_V1_SIZE,
     SIMG_MAGIC,
     SIMG_PAYLOAD_HILT_BOOT,
+    fix_header_crc,
     parse_simg,
 )
 
@@ -109,20 +117,91 @@ class Field:
     fmt:         its struct format: "B", "H", "I" or "Q"
     hexadecimal: print it in hex
     describe:    a function returning text that explains a value
+    names:       value -> name, for the names `set` accepts
+    bits:        bit -> name, for a bitmask: `set` accepts a comma separated
+                 list of the names
+    known_only:  `set` only accepts the values in `names`, by name or number
     """
 
     def __init__(self, name, bit, offset, fmt, hexadecimal=False,
-                 describe=None):
+                 describe=None, names=None, bits=None, known_only=False):
         self.name = name
         self.bit = bit
         self.offset = offset
         self.struct = struct.Struct("<" + fmt)
         self.hexadecimal = hexadecimal
         self.describe = describe
+        self.names = names or {}
+        self.bits = bits or {}
+        self.known_only = known_only
 
     @property
     def end(self) -> int:
         return self.offset + self.struct.size
+
+    def parse(self, text: str) -> int:
+        """The value `text` gives this member: a name, a comma separated list
+        of bit names, or a number."""
+        value = self._parse_name(text)
+        if value is not None:
+            return value
+
+        value = self._parse_bit_names(text)
+        if value is not None:
+            return value
+
+        value = self._parse_number(text)
+        if self.known_only and value not in self.names:
+            choices = []
+            for known, name in self.names.items():
+                choices.append(f"{name} ({known})")
+            raise ValueError(f"{self.name}: {text} is not one of: "
+                             f"{', '.join(choices)}")
+        return value
+
+    def _parse_name(self, text: str):
+        """The value named `text`, None if no value has that name."""
+        for value, name in self.names.items():
+            if text.lower() == name:
+                return value
+        return None
+
+    def _parse_bit_names(self, text: str):
+        """The bitmask of a comma separated list of bit names, such as
+        "sram-boot,no-watchdog". None if one of them is not a bit name."""
+        if not self.bits:
+            return None
+
+        value = 0
+        for chosen in text.lower().split(","):
+            chosen = chosen.strip()
+            found = False
+            for bit, name in self.bits.items():
+                if chosen == name:
+                    value |= 1 << bit
+                    found = True
+            if not found:
+                return None
+        return value
+
+    def _parse_number(self, text: str) -> int:
+        """The value of `text` as a number that fits in this member."""
+        try:
+            value = int(text, 0)
+        except ValueError:
+            message = f"{self.name}: '{text}' is not a number"
+            if self.bits:
+                message += (" or a comma separated list of: "
+                            + ", ".join(self.bits.values()))
+            elif self.names:
+                message += " or one of: " + ", ".join(self.names.values())
+            raise ValueError(message) from None
+
+        limit = 1 << (8 * self.struct.size)
+        if value < 0 or value >= limit:
+            raise ValueError(f"{self.name}: {text} does not fit in "
+                             f"{self.struct.size} bytes")
+        return value
 
     def format(self, value: int) -> str:
         if self.hexadecimal:
@@ -161,13 +240,21 @@ class ImageFile:
         self.platforms = read_names(option_defines, "PLATFORM_")
         self.options = read_options(option_defines)
 
+        # `set` accepts every platform but PLATFORM_UNKNOWN.
+        unknown = option_defines.get("PLATFORM_UNKNOWN")
+        settable = {}
+        for value, name in self.platforms.items():
+            if value != unknown:
+                settable[value] = name
+
         # Keep in step with struct boot_settings in boot_settings.h. A member
         # is only ever added at the end.
         self.fields = [
             Field("platform", override_bit(defines, "platform"), 0x0c, "B",
-                  describe=self._describe_platform),
+                  describe=self._describe_platform, names=settable,
+                  known_only=True),
             Field("options", None, 0x0e, "H", hexadecimal=True,
-                  describe=self._describe_options),
+                  describe=self._describe_options, bits=self.options),
             Field("baud", override_bit(defines, "baud"), 0x10, "I"),
             Field("frequency", override_bit(defines, "frequency"), 0x14, "I",
                   describe=describe_hz),
@@ -267,6 +354,80 @@ class ImageFile:
         (value,) = field.struct.unpack_from(self.hilt, offset)
         return value
 
+    def set(self, field: Field, value: int) -> None:
+        """Set `field`, and its flag to say that the user set it."""
+        offset = self.table_offset + field.offset
+        field.struct.pack_into(self.hilt, offset, value)
+
+        if field.bit is not None:
+            flags = self.flags | (1 << field.bit)
+            struct.pack_into("<I", self.hilt,
+                             self.table_offset + FLAGS_OFFSET, flags)
+
+    @property
+    def signed(self) -> bool:
+        if self.header is None:
+            return False
+        if any(self.header["public_key"]):
+            return True
+        signature = self.header.get("signature", b"")
+        return any(signature)
+
+    def _simg(self) -> bytearray:
+        """The SIMG with the HILT image as it is now. The header is changed
+        in place, not built again, so that the rest of it is kept."""
+        simg = bytearray(self.hilt)
+        payload = bytes(simg[SIMG_HEADER_V1_SIZE:])
+
+        offset, size = FIELD_OFFSETS["payload_hash"]
+        simg[offset:offset + size] = hashlib.sha256(payload).digest()
+
+        offset, _ = FIELD_OFFSETS["payload_crc"]
+        struct.pack_into("<I", simg, offset, zlib.crc32(payload) & 0xffffffff)
+
+        fix_header_crc(simg)
+        return simg
+
+    def write(self, path: str) -> None:
+        """Write the file, with the changed HILT image put back in it."""
+        if self.header is None:
+            out = self.hilt
+        else:
+            if self.signed:
+                raise ValueError("the SIMG is signed, and changing it would "
+                                 "leave its signature wrong")
+            simg = self._simg()
+            out = bytearray(self.data)
+            out[:len(simg)] = simg
+
+        # The rename below would replace a symlink with a file, and leave
+        # what it points to as it was.
+        path = os.path.realpath(path)
+
+        # Keep the file mode of the file being replaced, or of the input
+        # when writing a new file. The rename would replace a file that
+        # cannot be written to, too.
+        if os.path.exists(path):
+            if not os.access(path, os.W_OK):
+                raise PermissionError(errno.EACCES, os.strerror(errno.EACCES),
+                                      path)
+            mode_from = path
+        else:
+            mode_from = self.path
+
+        # Write beside the target and rename, so that a failure does not
+        # leave half an image.
+        directory = os.path.dirname(os.path.abspath(path))
+        fd, temporary = tempfile.mkstemp(dir=directory)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(out)
+            shutil.copymode(mode_from, temporary)
+            os.replace(temporary, path)
+        except BaseException:
+            os.unlink(temporary)
+            raise
+
 
 KIND_NAMES = {
     "bin": "raw HILT binary",
@@ -309,6 +470,47 @@ def cmd_show(args) -> int:
     return 0
 
 
+def cmd_set(args) -> int:
+    image = ImageFile(args.image)
+    if image.table_size < image.min_size:
+        raise ValueError(f"the boot settings are {image.table_size} bytes; "
+                         f"HILT ignores boot settings smaller than "
+                         f"{image.min_size} bytes, so a change would have "
+                         f"no effect")
+
+    by_name = {}
+    for field in image.fields:
+        by_name[field.name] = field
+
+    # Parse every NAME=VALUE before changing anything, so that a mistake
+    # leaves the image as it was.
+    changes = []
+    for text in args.members:
+        name, sep, value = text.partition("=")
+        if not sep:
+            raise ValueError(f"'{text}': expected NAME=VALUE")
+        if name not in by_name:
+            raise ValueError(f"unknown member '{name}'; known: "
+                             f"{', '.join(by_name)}")
+        field = by_name[name]
+        changes.append((field, field.parse(value)))
+
+    for field, value in changes:
+        image.set(field, value)
+
+    output = args.output or args.image
+    image.write(output)
+
+    for field, value in changes:
+        print(f"  {field.name} = {field.format(value)}")
+    print(f"{output}: {len(changes)} member(s) changed")
+    return 0
+
+
+MEMBERS = "platform, options, baud, frequency, cpl_cluster_fuse, " \
+          "cpl_reset_vector"
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="bset.py",
@@ -320,6 +522,15 @@ def main(argv=None) -> int:
         "show", help="print every member and whether the user set it")
     show.add_argument("image", metavar="IMAGE")
     show.set_defaults(func=cmd_show)
+
+    setter = commands.add_parser(
+        "set", help="change members and mark them as set by the user")
+    setter.add_argument("image", metavar="IMAGE")
+    setter.add_argument("members", metavar="NAME=VALUE", nargs="+",
+                        help=f"one of: {MEMBERS}")
+    setter.add_argument("-o", "--output", metavar="FILE",
+                        help="write here instead of changing IMAGE in place")
+    setter.set_defaults(func=cmd_set)
 
     args = parser.parse_args(argv)
     try:
