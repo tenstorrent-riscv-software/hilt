@@ -9,17 +9,23 @@
 #
 # Usage:
 #     tools/bsettool.py show build/hilt.simg
+#     tools/bsettool.py set build/hilt.simg baud=115200 platform=slt
+#     tools/bsettool.py set build/hilt.simg options=no-watchdog -o new.simg
 
 import argparse
+import hashlib
 import os
+import shutil
 import struct
 import sys
+import tempfile
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from cdefines import read_defines, read_names
-from mksimg import (SIMG_HEADER_V1_SIZE, SIMG_MAGIC, SIMG_PAYLOAD_HILT_BOOT,
-                    parse_simg)
+from mksimg import (FIELD_OFFSETS, SIMG_HEADER_V1_SIZE, SIMG_MAGIC,
+                    SIMG_PAYLOAD_HILT_BOOT, fix_header_crc, parse_simg)
 
 INCLUDE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "..", "src", "include", "platform")
@@ -74,7 +80,7 @@ class Field:
     """One member of struct boot_settings."""
 
     def __init__(self, name, bit, offset, fmt, hexadecimal=False,
-                 describe=None):
+                 describe=None, names=None, bits=None):
         self.name = name
         self.bit = bit                # bit of its BOOT_SETTINGS_FLAGS_OVERRIDE_*
                                       # flag, None if it has none
@@ -82,10 +88,37 @@ class Field:
         self.struct = struct.Struct("<" + fmt)
         self.hexadecimal = hexadecimal
         self.describe = describe
+        self.names = names or {}      # value -> name accepted by `set`
+        self.bits = bits or {}        # bit -> name, for a bitmask: `set`
+                                      # accepts a comma separated list
 
     @property
     def end(self) -> int:
         return self.offset + self.struct.size
+
+    def parse(self, text: str) -> int:
+        for value, name in self.names.items():
+            if text.lower() == name:
+                return value
+        chosen = [name.strip() for name in text.lower().split(",")]
+        if self.bits and all(name in self.bits.values() for name in chosen):
+            return sum(1 << bit for bit, name in self.bits.items()
+                       if name in chosen)
+        try:
+            value = int(text, 0)
+        except ValueError:
+            if self.bits:
+                raise ValueError(
+                    f"{self.name}: '{text}' is not a number or a comma "
+                    f"separated list of: {', '.join(self.bits.values())}")
+            hint = f" or one of: {', '.join(self.names.values())}" \
+                if self.names else ""
+            raise ValueError(f"{self.name}: '{text}' is not a number{hint}")
+        limit = 1 << (8 * self.struct.size)
+        if not 0 <= value < limit:
+            raise ValueError(f"{self.name}: {text} does not fit in "
+                             f"{self.struct.size} bytes")
+        return value
 
     def format(self, value: int) -> str:
         text = f"0x{value:x}" if self.hexadecimal else str(value)
@@ -128,9 +161,10 @@ class ImageFile:
         # is only ever added at the end.
         self.fields = [
             Field("platform", flag("platform"), 0x0c, "B",
-                  describe=lambda value: self.platforms.get(value, "invalid")),
+                  describe=lambda value: self.platforms.get(value, "invalid"),
+                  names=self.platforms),
             Field("options", None, 0x0e, "H", hexadecimal=True,
-                  describe=describe_options),
+                  describe=describe_options, bits=OPTIONS),
             Field("baud", flag("baud"), 0x10, "I"),
             Field("frequency", flag("frequency"), 0x14, "I",
                   describe=describe_hz),
@@ -200,6 +234,60 @@ class ImageFile:
         return field.struct.unpack_from(self.hilt,
                                         self.table_offset + field.offset)[0]
 
+    def set(self, field: Field, value: int) -> None:
+        """Set `field`, and its flag to say that the user set it."""
+        field.struct.pack_into(self.hilt, self.table_offset + field.offset,
+                               value)
+        if field.bit is not None:
+            struct.pack_into("<I", self.hilt,
+                             self.table_offset + FLAGS_OFFSET,
+                             self.flags | (1 << field.bit))
+
+    @property
+    def signed(self) -> bool:
+        if self.header is None:
+            return False
+        return any(self.header["public_key"]) or \
+            any(self.header.get("signature", b""))
+
+    def _simg(self) -> bytearray:
+        """The SIMG with the HILT image as it is now. The header is changed
+        in place, not built again, so that the rest of it is kept."""
+        simg = bytearray(self.hilt)
+        payload = bytes(simg[SIMG_HEADER_V1_SIZE:])
+        offset, size = FIELD_OFFSETS["payload_hash"]
+        simg[offset:offset + size] = hashlib.sha256(payload).digest()
+        offset, _ = FIELD_OFFSETS["payload_crc"]
+        struct.pack_into("<I", simg, offset, zlib.crc32(payload) & 0xffffffff)
+        fix_header_crc(simg)
+        return simg
+
+    def write(self, path: str) -> None:
+        """Write the file, with the changed HILT image put back in it."""
+        if self.header is None:
+            out = self.hilt
+        else:
+            if self.signed:
+                raise ValueError("the SIMG is signed, and changing it would "
+                                 "leave its signature wrong")
+            simg = self._simg()
+            out = bytearray(self.data)
+            out[:len(simg)] = simg
+
+        # Write beside the target and rename, so that a failure does not
+        # leave half an image.
+        directory = os.path.dirname(os.path.abspath(path))
+        with tempfile.NamedTemporaryFile(dir=directory, delete=False) as f:
+            temporary = f.name
+            f.write(out)
+        try:
+            shutil.copymode(path if os.path.exists(path) else self.path,
+                            temporary)
+            os.replace(temporary, path)
+        except OSError:
+            os.unlink(temporary)
+            raise
+
 
 KIND_NAMES = {
     "bin": "raw HILT binary",
@@ -230,6 +318,39 @@ def cmd_show(args) -> int:
     return 0
 
 
+def cmd_set(args) -> int:
+    image = ImageFile(args.image)
+    by_name = {field.name: field for field in image.fields}
+
+    changes = []
+    for text in args.members:
+        name, sep, value = text.partition("=")
+        if not sep:
+            raise ValueError(f"'{text}': expected NAME=VALUE")
+        field = by_name.get(name)
+        if field is None:
+            raise ValueError(f"unknown member '{name}'; known: "
+                             f"{', '.join(by_name)}")
+        if not image.has(field):
+            raise ValueError(f"{name} is not in this image's boot settings, "
+                             f"which are only {image.table_size} bytes")
+        changes.append((field, field.parse(value)))
+
+    for field, value in changes:
+        image.set(field, value)
+
+    output = args.output or args.image
+    image.write(output)
+    for field, value in changes:
+        print(f"  {field.name} = {field.format(value)}")
+    print(f"{output}: {len(changes)} member(s) changed")
+    return 0
+
+
+MEMBERS = "platform, options, baud, frequency, cpl_cluster_fuse, " \
+          "cpl_reset_vector"
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="bsettool.py",
@@ -241,6 +362,15 @@ def main(argv=None) -> int:
         "show", help="print every member and whether the user set it")
     show.add_argument("image", metavar="IMAGE")
     show.set_defaults(func=cmd_show)
+
+    setter = commands.add_parser(
+        "set", help="change members and mark them as set by the user")
+    setter.add_argument("image", metavar="IMAGE")
+    setter.add_argument("members", metavar="NAME=VALUE", nargs="+",
+                        help=f"one of: {MEMBERS}")
+    setter.add_argument("-o", "--output", metavar="FILE",
+                        help="write here instead of changing IMAGE in place")
+    setter.set_defaults(func=cmd_set)
 
     args = parser.parse_args(argv)
     try:
