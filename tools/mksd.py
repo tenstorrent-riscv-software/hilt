@@ -31,14 +31,8 @@ import sys
 import uuid
 import zlib
 
-from mknor import (
-    FDT_MAGIC,
-    LAYOUT_HEADER,
-    MAX_SIZES,
-    SLOT_DEFINES,
-    parse_size,
-    read_defines,
-)
+from cdefines import read_defines
+from mknor import FDT_MAGIC, LAYOUT_HEADER, MAX_SIZES, SLOT_DEFINES, parse_size
 from mksimg import SIMG_MAGIC, SIMG_PAYLOAD_HILT_BOOT, parse_simg
 
 BLOCK_SIZE = 512
@@ -220,7 +214,10 @@ def main(argv=None) -> int:
 
     names = read_partition_names(LAYOUT_HEADER)
     sizes = dict(MAX_SIZES)
-    sizes[ENV_SLOT] = read_defines(LAYOUT_HEADER).get(ENV_SIZE_DEFINE)
+    try:
+        sizes[ENV_SLOT] = read_defines(LAYOUT_HEADER).get(ENV_SIZE_DEFINE)
+    except OSError as e:
+        sys.exit(f"mksd: {e}")
     if not sizes[ENV_SLOT]:
         sys.exit(f"mksd: {LAYOUT_HEADER}: no integer #define for "
                  f"{ENV_SIZE_DEFINE}")
