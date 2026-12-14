@@ -62,6 +62,11 @@ typedef struct {
 /* Refuse a second file in the batch: the first is delivered, then the next
  * header is cancelled. */
 #define YMODEM_OPT_SINGLE_FILE (1u << 1)
+/* An end of batch before any file is ACKed, and the receiver keeps asking for
+ * a file: it is the sender of an earlier transfer, asking again for the ACK
+ * that was lost. Without this an empty batch, as ymodem_send() sends when it
+ * has no file, is a transfer that ends there, successfully. */
+#define YMODEM_OPT_ACK_STALE_END (1u << 2)
 
 /*
  * Tunables. Pass NULL to use defaults; zero fields also select defaults.
