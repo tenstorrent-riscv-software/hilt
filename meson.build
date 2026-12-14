@@ -38,6 +38,7 @@ bin2hex = files('tools/bin2hex.py')
 mksimg= files('tools/mksimg.py')
 mknor = files('tools/mknor.py')
 mksd = files('tools/mksd.py')
+cdefines = files('tools/cdefines.py')
 
 # Vendored libfdt is not built from lib/libfdt/meson.build. The headers are
 # system includes so that warnings in them do not fail hilt's werror build.
@@ -284,7 +285,7 @@ if meson.is_cross_build()
     input: [mknor, nor_images],
     output: 'nor.img',
     command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: files('src/include/platform/layout.h'),
+    depend_files: [files('src/include/platform/layout.h'), cdefines],
     build_by_default: true,
   )
 
@@ -295,7 +296,12 @@ if meson.is_cross_build()
     input: [mksd, nor_images],
     output: 'sd.img',
     command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
+    depend_files: [
+      files('src/include/platform/layout.h'),
+      mknor,
+      mksimg,
+      cdefines,
+    ],
     build_by_default: true,
   )
 else
@@ -387,7 +393,12 @@ else
     input: [mksd, golden_simg],
     output: 'golden-sd.img',
     command: [python, '@INPUT0@', '-o', '@OUTPUT@', '@INPUT1@'],
-    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
+    depend_files: [
+      files('src/include/platform/layout.h'),
+      mknor,
+      mksimg,
+      cdefines,
+    ],
   )
 
   test('gpt', test_gpt, args: [golden_sd, golden_simg])
