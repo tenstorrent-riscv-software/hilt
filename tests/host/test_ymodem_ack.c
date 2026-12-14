@@ -6,8 +6,9 @@
  * ACK. A sender that answers at once, as one on a fast link does, must not
  * have its next packet thrown away by the drain that goes with the ACK, and
  * a duplicate of the packet being ACKed must be thrown away and not answered.
- * Also how long it waits for the next thing from a sender that is gone: the
- * end of the batch, or the first data packet after a header.
+ * An end of batch sent again by an earlier transfer is ACKed. Also how long
+ * it waits for the next thing from a sender that is gone: the end of the
+ * batch, or the first data packet after a header.
  */
 
 #include <stdio.h>
@@ -38,6 +39,9 @@ static unsigned crc_reqs;        /* the 'C's the receiver has sent */
 static unsigned crc_reqs_at_eof; /* and how many there were at the end of file */
 static int vanish_hdr;           /* the sender is gone after its header is ACKed */
 static unsigned crc_reqs_at_hdr; /* the 'C's there were when the header was ACKed */
+static int stale;                /* an end of batch is sent first, as by the sender of a
+                                    transfer before, whose last ACK was lost */
+static unsigned stale_acks;      /* the ACKs of that */
 
 static void enq(const void *p, size_t n)
 {
@@ -89,7 +93,10 @@ static int io_write(void *ctx, const uint8_t *buf, size_t len)
         switch (buf[i]) {
         case 'C':
             crc_reqs++;
-            if (phase == 0) {
+            if (phase == 0 && stale == 1) {
+                enq_pkt(0, "", 0, 0);
+                phase = 6;
+            } else if (phase == 0) {
                 enq_pkt(0,
                         "fw\0"
                         "5",
@@ -99,7 +106,11 @@ static int io_write(void *ctx, const uint8_t *buf, size_t len)
             break;
         case ACK:
             acks++;
-            if (phase == 1) { /* the header: the data, and again */
+            if (phase == 6) { /* the stale end of batch: now the real session */
+                stale_acks++;
+                stale = 2;
+                phase = 0;
+            } else if (phase == 1) { /* the header: the data, and again */
                 crc_reqs_at_hdr = crc_reqs;
                 if (!vanish_hdr) {
                     enq_pkt(1, "hello", 5, 0x1a);
@@ -161,6 +172,8 @@ static void reset(void)
     got_len = 0;
     crc_reqs = crc_reqs_at_eof = crc_reqs_at_hdr = 0;
     vanish = vanish_hdr = 0;
+    stale = 0;
+    stale_acks = 0;
 }
 
 int main(void)
@@ -200,6 +213,27 @@ int main(void)
     CHECK(rc == YMODEM_ERR_TIMEOUT);
     CHECK(got_len == 0);
     CHECK(crc_reqs - crc_reqs_at_hdr <= opts.retries);
+
+    /*
+     * A sender that is asking again for the ACK of its end of batch, from a
+     * transfer that has been left. It is ACKed, so that it finishes, and the
+     * file that is sent after it is still received.
+     */
+    reset();
+    stale = 1;
+    opts.flags = YMODEM_OPT_ACK_STALE_END;
+    rc = ymodem_receive(&io, &rx, &opts);
+    CHECK(rc == YMODEM_OK);
+    CHECK(stale_acks == 1);
+    CHECK(got_len == 5 && memcmp(got, "hello", 5) == 0);
+
+    /* By default it is an empty batch, and that is the end of the transfer. */
+    reset();
+    stale = 1;
+    opts.flags = 0;
+    rc = ymodem_receive(&io, &rx, &opts);
+    CHECK(rc == YMODEM_OK);
+    CHECK(got_len == 0);
 
     if (failures) {
         fprintf(stderr, "%d failures (rc %d, %d ACKs)\n", failures, rc, acks);

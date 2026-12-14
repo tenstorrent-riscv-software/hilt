@@ -365,12 +365,15 @@ int ymodem_receive(const ymodem_io_t *io, const ymodem_rx_t *rx,
 			int r = rx_packet(&s, buf, &len, &seq, s.timeout);
 			if (r == PK_OK && seq == 0) {
 				/* An end-of-batch header before any file is not
-				 * a real session: it is a stale packet left on
-				 * the line by an earlier transfer. Ignore it
-				 * (and keep asking) rather than ending this
-				 * transfer with nothing received. */
-				if (buf[0] == 0 && nfiles == 0) {
-					purge(&s);
+				 * a real session: it is the sender of an
+				 * earlier transfer, whose last ACK was lost,
+				 * asking again. ACK it so that it can finish,
+				 * and keep asking for a file rather than
+				 * ending this transfer with nothing received. */
+				if (buf[0] == 0 && nfiles == 0 &&
+			    (s.flags & YMODEM_OPT_ACK_STALE_END)) {
+					if (ack(&s))
+						return YMODEM_ERR_IO;
 					if (++tries >= max) {
 						abort_xfer(&s);
 						return YMODEM_ERR_TIMEOUT;
