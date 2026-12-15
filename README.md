@@ -68,6 +68,7 @@ Build outputs are produced in the build/ directory:
   `platform-fw` is given. Needs U-Boot's `binman` on `PATH`.
 - `nor.img` - 32 MiB NOR flash image holding hilt.simg and the platform-fw FIT
    and, when `ascalon-fw` is given, the ascalon-fw FIT
+- `nor-16m.img` - the same image for a 16 MiB flash part
 - `sd.img` - 32 MiB SD card image: a GPT disk with a partition each for
    hilt.simg, the U-Boot environment, the platform-fw FIT and the ascalon-fw
    FIT

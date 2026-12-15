@@ -288,6 +288,17 @@ if meson.is_cross_build()
     build_by_default: true,
   )
 
+  # Generate a 16MiB NOR image. HAPs is 32MB and boards will be 16MiB. QEMU requires
+  # an image of the exact size.
+  hilt_nor_16m = custom_target(
+    'nor-16m.img',
+    input: [mknor, nor_images],
+    output: 'nor-16m.img',
+    command: [python, '@INPUT0@', '-s', '16M', '-o', '@OUTPUT@', nor_images],
+    depend_files: files('src/include/platform/layout.h'),
+    build_by_default: true,
+  )
+
   # Generate the SD card image: a GPT disk with a partition for each of the
   # images, named and sized from the definitions in layout.h.
   hilt_sd = custom_target(
