@@ -157,6 +157,7 @@ jobs:
             build/hilt-rom.bin
             build/hilt-rom.map
             build/nor.img
+            build/nor-16m.img
             build/sd.img
           if-no-files-found: error
 
@@ -199,7 +200,9 @@ jobs:
         run: QEMU_BUILD="$PWD/qemu-tt-atlantis" ./tests/target/run-qemu-boot.sh
 
   # On a published release, attach the images the build job produced from the
-  # release tag. The job just downloads the artifacts and uploads them.
+  # release tag. The job just downloads the artifacts and uploads them. Of the
+  # NOR images only the 16 MiB compressed image is attached to be used by QEMU
+  # functional tests.
   release:
     if: github.event_name == 'release'
     needs: [build, boot-test]
@@ -220,7 +223,8 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         working-directory: images
         run: |
-          sha256sum hilt.elf hilt.bin hilt-rom.elf hilt-rom.bin \
+          xz -9 nor-16m.img
+          sha256sum hilt.elf hilt.bin hilt-rom.elf hilt-rom.bin nor-16m.img.xz \
             | tee -a "$GITHUB_STEP_SUMMARY"
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" \
-            hilt.elf hilt.bin hilt-rom.elf hilt-rom.bin
+            hilt.elf hilt.bin hilt-rom.elf hilt-rom.bin nor-16m.img.xz
