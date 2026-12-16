@@ -259,11 +259,22 @@ int clock_mm_init(bool bypass)
 #define HSIO_RTC_DVALUE     23
 #define HSIO_CARD_CC_DVALUE 7 /* 100 MHz eMMC and SDIO card clocks */
 
-/* In bypass the card clocks run from the rtc clock, undivided: the oscillator */
-#define HSIO_RTC_BYPASS_DVALUE 0
+/*
+ * In bypass the card clocks run from the rtc clock, undivided: the oscillator.
+ * There is no PLL clock to divide down, so div2 and div4 are left undivided
+ * too. The card clock dividers are not used while the rtc clock is selected.
+ */
+#define HSIO_RTC_BYPASS_DVALUE     0
+#define HSIO_DIV2_BYPASS_DVALUE    0
+#define HSIO_DIV4_BYPASS_DVALUE    0
+#define HSIO_CARD_CC_BYPASS_DVALUE 3
 
 int clock_hsio_init(bool bypass)
 {
+    uint32_t div2 = bypass ? HSIO_DIV2_BYPASS_DVALUE : HSIO_DIV2_DVALUE;
+    uint32_t div4 = bypass ? HSIO_DIV4_BYPASS_DVALUE : HSIO_DIV4_DVALUE;
+    uint32_t rtc = bypass ? HSIO_RTC_BYPASS_DVALUE : HSIO_RTC_DVALUE;
+    uint32_t card_cc = bypass ? HSIO_CARD_CC_BYPASS_DVALUE : HSIO_CARD_CC_DVALUE;
     uint32_t reg;
     int rc;
 
@@ -278,13 +289,12 @@ int clock_hsio_init(bool bypass)
     reg &= ~(HSIO_CLK_DIV_CFG_DIV2_MASK | HSIO_CLK_DIV_CFG_DIV4_MASK |
              HSIO_CLK_DIV_CFG_RTC_MASK | HSIO_CLK_DIV_CFG_EMMC0_CC_MASK |
              HSIO_CLK_DIV_CFG_EMMC1_CC_MASK | HSIO_CLK_DIV_CFG_SDIO0_CC_MASK);
-    reg |= HSIO_DIV2_DVALUE << HSIO_CLK_DIV_CFG_DIV2_SHIFT;
-    reg |= HSIO_DIV4_DVALUE << HSIO_CLK_DIV_CFG_DIV4_SHIFT;
-    reg |= (bypass ? HSIO_RTC_BYPASS_DVALUE : HSIO_RTC_DVALUE)
-           << HSIO_CLK_DIV_CFG_RTC_SHIFT;
-    reg |= HSIO_CARD_CC_DVALUE << HSIO_CLK_DIV_CFG_EMMC0_CC_SHIFT;
-    reg |= HSIO_CARD_CC_DVALUE << HSIO_CLK_DIV_CFG_EMMC1_CC_SHIFT;
-    reg |= HSIO_CARD_CC_DVALUE << HSIO_CLK_DIV_CFG_SDIO0_CC_SHIFT;
+    reg |= div2 << HSIO_CLK_DIV_CFG_DIV2_SHIFT;
+    reg |= div4 << HSIO_CLK_DIV_CFG_DIV4_SHIFT;
+    reg |= rtc << HSIO_CLK_DIV_CFG_RTC_SHIFT;
+    reg |= card_cc << HSIO_CLK_DIV_CFG_EMMC0_CC_SHIFT;
+    reg |= card_cc << HSIO_CLK_DIV_CFG_EMMC1_CC_SHIFT;
+    reg |= card_cc << HSIO_CLK_DIV_CFG_SDIO0_CC_SHIFT;
     hsio_mmr_write(MMR_HSIO_CLK_DIV_CFG, reg);
 
     /*
@@ -296,7 +306,7 @@ int clock_hsio_init(bool bypass)
     reg &= ~(HSIO_CLK_DIV_CFG1_SDIO1_CC_MASK | HSIO_CLK_DIV_CFG1_EMMC0_CC_CLK_SEL |
              HSIO_CLK_DIV_CFG1_EMMC1_CC_CLK_SEL | HSIO_CLK_DIV_CFG1_SDIO0_CC_CLK_SEL |
              HSIO_CLK_DIV_CFG1_SDIO1_CC_CLK_SEL);
-    reg |= HSIO_CARD_CC_DVALUE << HSIO_CLK_DIV_CFG1_SDIO1_CC_SHIFT;
+    reg |= card_cc << HSIO_CLK_DIV_CFG1_SDIO1_CC_SHIFT;
     if (!bypass) {
         reg |= HSIO_CLK_DIV_CFG1_EMMC0_CC_CLK_SEL | HSIO_CLK_DIV_CFG1_EMMC1_CC_CLK_SEL |
                HSIO_CLK_DIV_CFG1_SDIO0_CC_CLK_SEL | HSIO_CLK_DIV_CFG1_SDIO1_CC_CLK_SEL;
