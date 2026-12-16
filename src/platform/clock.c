@@ -516,12 +516,16 @@ int clock_asc_init(void)
     /*
      * The specification does not say what to do when only one of the PLL is
      * locked. This switches the Ascalon clocks to their own source only if both
-     * PLLs are locked. Otherwise leave Asacalon reference clock so it is
-     * hopefully obvious. asc_pll_init would of printed an errors as well.
+     * PLLs are locked.
      */
     if (!fb_rc && !sc_rc) {
         asc_force_ref_clock(false);
+        reset_cpl_release(false);
+        return 0;
     }
+
+    /* Continue releasing the CPL resets with the cluster in bypass */
+    reset_cpl_release(true);
     return fb_rc ? fb_rc : sc_rc;
 }
 
