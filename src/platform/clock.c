@@ -514,14 +514,11 @@ int clock_asc_init(void)
     }
 
     /*
-     * The specification does not say what to do when only one of the PLL is
-     * locked. This switches the Ascalon clocks to their own source only if both
-     * PLLs are locked. Otherwise leave Asacalon reference clock so it is
-     * hopefully obvious. asc_pll_init would of printed an errors as well.
+     * The specification does not say what to do when the PLLs fail to lock.
+     * Switch the Asacalon clocks to their own source regardless of PLL locking.
      */
-    if (!fb_rc && !sc_rc) {
-        asc_force_ref_clock(false);
-    }
+
+    asc_force_ref_clock(false);
     return fb_rc ? fb_rc : sc_rc;
 }
 
