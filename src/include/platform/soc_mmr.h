@@ -46,7 +46,7 @@
 #define   SOC_RCPU_BLK_CG_OTP            BIT(28)
 #define   SOC_RCPU_BLK_CG_TRNG           BIT(29)
 #define   SOC_RCPU_BLK_CG_CRC            BIT(30)
-#define   SOC_RCPU_BLK_CG_ALL            0x7400701fU
+#define   SOC_RCPU_BLK_CG_ALL            0xffffffffU
 #define MMR_SOC_LSIO_BLK_CG              0x018
 #define   SOC_LSIO_BLK_CG_QSPI           BIT(0)
 #define   SOC_LSIO_BLK_CG_I2C0           BIT(1)
@@ -68,7 +68,7 @@
 #define   SOC_LSIO_BLK_CG_CAN1           BIT(18)
 #define   SOC_LSIO_BLK_CG_I2S0           BIT(19)
 #define   SOC_LSIO_BLK_CG_I2S1           BIT(20)
-#define   SOC_LSIO_BLK_CG_ALL            0x001effffU
+#define   SOC_LSIO_BLK_CG_ALL            0xffffffffU
 #define MMR_SOC_RCPU_BLK_RST             0x01C
 #define   SOC_RCPU_BLK_RST_DMA0          BIT(0)
 #define   SOC_RCPU_BLK_RST_DMA1          BIT(1)
@@ -82,7 +82,7 @@
 #define   SOC_RCPU_BLK_RST_OTP           BIT(28)
 #define   SOC_RCPU_BLK_RST_TRNG          BIT(29)
 #define   SOC_RCPU_BLK_RST_CRC           BIT(30)
-#define   SOC_RCPU_BLK_RST_ALL           0x7400701fU
+#define   SOC_RCPU_BLK_RST_ALL           0xffffffffU
 #define MMR_SOC_LSIO_BLK_RST             0x020
 #define   SOC_LSIO_BLK_RST_QSPI          BIT(0)
 #define   SOC_LSIO_BLK_RST_I2C0          BIT(1)
@@ -104,7 +104,7 @@
 #define   SOC_LSIO_BLK_RST_CAN1          BIT(18)
 #define   SOC_LSIO_BLK_RST_I2S0          BIT(19)
 #define   SOC_LSIO_BLK_RST_I2S1          BIT(20)
-#define   SOC_LSIO_BLK_RST_ALL           0x001effffU
+#define   SOC_LSIO_BLK_RST_ALL           0xffffffffU
 #define MMR_SOC_GLOBAL_SOFT_RST          0x024
 #define MMR_SOC_RCPU_BOOT_ADDR           0x028
 #define MMR_SOC_RCPU_MTVEC_ADDR          0x02C
@@ -293,7 +293,8 @@
 #define MMR_PCIE_SUBS_RST_CTL            0x000
 #define   PCIE_SUBS_RST_CTL_ALL          0x000007ffU
 #define MMR_PCIE_SUBS_CG_CTL             0x004
-#define   PCIE_SUBS_CG_CTL_ALL           0x0000ffffU
+/* Every clock gate; bit 9 is reserved */
+#define   PCIE_SUBS_CG_CTL_ALL           0x0000fdffU
 /* MM subsystem control block */
 #define MMR_MM_CLK_GATE_CFG              0x008
 #define   MM_CLK_GATE_CFG_DSIO_VO        BIT(0)
