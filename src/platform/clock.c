@@ -231,11 +231,14 @@ static int bus_pll_init(uint32_t cfg, uint32_t en, uint32_t bus_rstn, uint32_t b
     return 0;
 }
 
-/* There is a PLL for each of the two DDR controllers. */
+/*
+ * There is a PLL for each of the two DDR controllers. Both are brought up,
+ * and both bus resets released, even if the first PLL does not lock.
+ */
 int clock_lpddr_init(bool bypass)
 {
     uint32_t reg;
-    int rc;
+    int rc0, rc1;
 
     /* Release DDR bus resets prior to writing interleave mode */
     reset_release_bus(SOC_BUS_RSTN_DDRC0_CLK);
@@ -246,15 +249,13 @@ int clock_lpddr_init(bool bypass)
     reg |= SOC_MEM_INTLV_MODE_1GB;
     soc_mmr_write(MMR_SOC_MEM_INTLV_MODE, reg);
 
-    rc = bus_pll_init(MMR_SOC_PLL_LPDDR0_CFG, MMR_SOC_PLL_LPDDR0_EN,
-                      SOC_BUS_RSTN_DDRC0_CLK, SOC_BUS_CG_DDRC0, &lpddr_pll_dividers,
-                      bypass);
-    if (rc) {
-        return rc;
-    }
-    return bus_pll_init(MMR_SOC_PLL_LPDDR1_CFG, MMR_SOC_PLL_LPDDR1_EN,
-                        SOC_BUS_RSTN_DDRC1_CLK, SOC_BUS_CG_DDRC1, &lpddr_pll_dividers,
-                        bypass);
+    rc0 = bus_pll_init(MMR_SOC_PLL_LPDDR0_CFG, MMR_SOC_PLL_LPDDR0_EN,
+                       SOC_BUS_RSTN_DDRC0_CLK, SOC_BUS_CG_DDRC0, &lpddr_pll_dividers,
+                       bypass);
+    rc1 = bus_pll_init(MMR_SOC_PLL_LPDDR1_CFG, MMR_SOC_PLL_LPDDR1_EN,
+                       SOC_BUS_RSTN_DDRC1_CLK, SOC_BUS_CG_DDRC1, &lpddr_pll_dividers,
+                       bypass);
+    return rc0 ? rc0 : rc1;
 }
 
 int clock_mm_init(bool bypass)
