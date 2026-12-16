@@ -37,7 +37,11 @@ int clock_lpddr_init(bool bypass);
 
 int clock_mm_init(bool bypass);
 
-int clock_hsio_init(bool bypass);
+/*
+ * high_speed only applies in bypass: it runs the eMMC and SDIO card clocks at
+ * the oscillator rate instead of 400 kHz.
+ */
+int clock_hsio_init(bool bypass, bool high_speed);
 
 int clock_pcie_init(bool bypass);
 
