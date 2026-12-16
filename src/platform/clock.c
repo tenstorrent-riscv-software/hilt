@@ -269,7 +269,15 @@ int clock_mm_init(bool bypass)
 #define HSIO_DIV4_BYPASS_DVALUE    0
 #define HSIO_CARD_CC_BYPASS_DVALUE 3
 
-int clock_hsio_init(bool bypass)
+/*
+ * Low speed bypass, the default, divides the rtc clock down to 400 kHz, the
+ * SD card identification rate, so the card clock never runs faster than that.
+ */
+#define HSIO_RTC_LOW_SPEED_DVALUE  59
+#define HSIO_DIV2_LOW_SPEED_DVALUE 1
+#define HSIO_DIV4_LOW_SPEED_DVALUE 1
+
+int clock_hsio_init(bool bypass, bool high_speed)
 {
     uint32_t div2 = bypass ? HSIO_DIV2_BYPASS_DVALUE : HSIO_DIV2_DVALUE;
     uint32_t div4 = bypass ? HSIO_DIV4_BYPASS_DVALUE : HSIO_DIV4_DVALUE;
@@ -277,6 +285,12 @@ int clock_hsio_init(bool bypass)
     uint32_t card_cc = bypass ? HSIO_CARD_CC_BYPASS_DVALUE : HSIO_CARD_CC_DVALUE;
     uint32_t reg;
     int rc;
+
+    if (bypass && !high_speed) {
+        div2 = HSIO_DIV2_LOW_SPEED_DVALUE;
+        div4 = HSIO_DIV4_LOW_SPEED_DVALUE;
+        rtc = HSIO_RTC_LOW_SPEED_DVALUE;
+    }
 
     rc = bus_pll_init(MMR_SOC_PLL_HSIO_CFG, MMR_SOC_PLL_HSIO_EN, SOC_BUS_RSTN_HSIO_CLK,
                       SOC_BUS_CG_HSIO, &hsio_pll_dividers, bypass);
@@ -299,8 +313,8 @@ int clock_hsio_init(bool bypass)
 
     /*
      * Run the eMMC and SDIO card clocks from their dividers off the PLL. The
-     * SDIO clock is 24 MHz when the HSIO is in bypass and 100 MHz when HSIO PLL
-     * is enabled.
+     * SDIO clock is 400 kHz when the HSIO is in bypass, or 24 MHz in high speed
+     * bypass, and 100 MHz when HSIO PLL is enabled.
      */
     reg = hsio_mmr_read(MMR_HSIO_CLK_DIV_CFG1);
     reg &= ~(HSIO_CLK_DIV_CFG1_SDIO1_CC_MASK | HSIO_CLK_DIV_CFG1_EMMC0_CC_CLK_SEL |
