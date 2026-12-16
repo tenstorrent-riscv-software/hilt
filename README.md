@@ -185,8 +185,12 @@ The bits of `options` are the `BOOT_OPTIONS_*` in
 | 0   | `BOOT_OPTIONS_SRAM_BOOT`       | Ascalon boots from SRAM instead of DDR |
 | 1   | `BOOT_OPTIONS_NO_DDR_TRAINING` | DDR training is not run                |
 | 2   | `BOOT_OPTIONS_NO_WATCHDOG`     | The watchdogs are not started          |
+| 3   | `BOOT_OPTIONS_RCPU_BYPASS`     | Leave the RCPU and NOCC PLLs in bypass running at 24MHz |
+| 4   | `BOOT_OPTIONS_HSIO_BYPASS`     | Leave the HSIO PLL in bypass running at 24MHz |
+| 5   | `BOOT_OPTIONS_SD_HIGH_SPEED`   | With the HSIO in bypass, run the SD card clock at 24MHz instead of 400KHz |
 
-The boot options are not implemented in HILT yet.
+To achieve the SD boot behavior of the Atlantis bootrom (ZSBL) run with
+BOOT_OPTIONS_HSIO_BYPASS set.
 
 A member never moves or changes meaning. A new member is added at the end with
 the next free flag. The `version` should be incremented when new members are added.

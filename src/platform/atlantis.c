@@ -185,7 +185,7 @@ void clock_init(void)
             reset_release_lsio(SOC_LSIO_BLK_RST_QSPI);
         } else if (mode == SOC_RCPU_BOOT_MODE_SEL_SD) {
             /* Enable the HSIO in bypass to access the SD card. */
-            clock_hsio_init(true, false);
+            clock_hsio_init(true, boot_settings_get_option(BOOT_OPTIONS_SD_HIGH_SPEED));
             clock_hsio_set_cg_enable(HSIO_BLK_CG_SDIO0, true);
             reset_release_hsio(HSIO_BLK_RST_SDIO0);
             clock_sd_sys_cfg(MMR_HSIO_SDIO0_SYS_CFG);
@@ -204,7 +204,9 @@ void clock_init(void)
         }
     }
     if (has_hsio()) {
-        rc = clock_hsio_init(false, false);
+        /* The HSIO runs from its PLL unless the boot settings ask for bypass. */
+        rc = clock_hsio_init(boot_settings_get_option(BOOT_OPTIONS_HSIO_BYPASS),
+                             boot_settings_get_option(BOOT_OPTIONS_SD_HIGH_SPEED));
         if (rc) {
             printf("Failure initializing the HSIO clocks rc=%d\n", rc);
         }
@@ -240,8 +242,12 @@ int platform_atlantis_init(void)
      * Otherwise switching from bypass to PLL will require the UART to be
      * reinitialized.
      */
-    if (!platform_atlantis_is_bootrom()) {
-        /* Leave the RCPU and NOCC in bypass for the bootrom image */
+    if (!platform_atlantis_is_bootrom() &&
+        !boot_settings_get_option(BOOT_OPTIONS_RCPU_BYPASS)) {
+        /*
+         * The RCPU and NOCC run from their PLLs unless the boot settings ask
+         * for bypass. The bootrom image always leaves them in bypass.
+         */
         rcpu_rc = clock_rcpu_init(boot_settings_frequency(), is_haps());
         nocc_rc = clock_nocc_init();
     }
