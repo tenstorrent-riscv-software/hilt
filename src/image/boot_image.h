@@ -33,6 +33,8 @@ struct boot_image {
      * it.
      */
     const char *sd_partition;
+    /* FIT only: may [addr, addr + size) be loaded to? NULL allows any address. */
+    bool (*load_ok)(uint32_t addr, size_t size);
 };
 
 /* Get the entry point for a boot image */
@@ -59,5 +61,15 @@ typedef int (*boot_image_read_fn)(void *ctx, uint32_t offset, void *buf, size_t 
  */
 int boot_image_load_image(const struct boot_image *image, boot_image_read_fn read,
                           void *ctx, uint32_t *entry);
+
+/*
+ * Check a SIMG that is already in memory at the image's load address, for a
+ * boot medium that cannot be read at an offset: its header, that the payload
+ * fits, and its CRC.
+ * @param image struct defining parameters for image, which is not a FIT
+ * @param len number of bytes of the SIMG that are in memory
+ * @param entry ptr to be set with the address of the next stage
+ */
+int boot_image_check_simg(const struct boot_image *image, size_t len, uint32_t *entry);
 
 #endif /* __BOOT_IMAGE_H__ */

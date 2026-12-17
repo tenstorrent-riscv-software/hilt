@@ -34,6 +34,10 @@ will generate a placeholder image. The following tools are required:
 * device-tree-compiler
 * python3-libfdt
 
+The placeholder platform-fw FIT has the CPL firmware, `cpl-fw`, from
+`src/arch/riscv/cplfw_data.bin`. That is the last good, valid image used in the
+corelabs repo, and a static binary is checked in for the time being.
+
 ### Building
 
 To build the application, run the following command:
@@ -72,6 +76,10 @@ Build outputs are produced in the build/ directory:
 - `sd.img` - 32 MiB SD card image: a GPT disk with a partition each for
    hilt.simg, the U-Boot environment, the platform-fw FIT and the ascalon-fw
    FIT
+- `platform-fw-qemu.fit`, `nor-qemu.img`, `nor-16m-qemu.img`, `sd-qemu.img` - the
+  same for the tt-atlantis QEMU, which does not model the CPL SRAM: the
+  placeholder FIT loads cpl-fw to unused SRAM instead of `0xa2140000`.
+  `tests/target` boots these.
 - `hilt-rom.bin` / `hilt-rom.elf` - bootrom image
 - `hilt-rom_h.hex` / `hilt-rom_l.hex` - bootrom memory files for HAPS
 
@@ -109,8 +117,8 @@ The generated NOR and SD card images can be tested on the `tt-atlantis`
 machine of the Tenstorrent QEMU fork. It requires a QEMU build at ../out/qemu;
 set `QEMU_BUILD` to use a build somewhere else. The HILT bootrom image,
 `build/hilt-rom.bin`, is loaded into the RCPU boot ROM. It loads HILT from the
-boot medium and hands off execution to it. The test boots from the NOR image
-and then from the SD card image.
+boot medium and hands off execution to it. The test boots from the NOR image,
+then from the SD card image and then over the UART.
 
 ```sh
 ./tests/target/run-qemu-boot.sh
@@ -121,6 +129,14 @@ Set `BOOT_MODES` to test only one of them:
 ```sh
 BOOT_MODES=sd ./tests/target/run-qemu-boot.sh
 ```
+
+The UART boot makes the bootrom wait on the RCPU console for `hilt.simg` to be
+sent with YMODEM. The boot stage then waits for the platform firmware FIT, which
+is sent the same way, from `platform-fw-qemu.fit` unless `PLATFORM_FW_FIT` names
+another, and has to hand off to it. The test sends them with `sb` from lrzsz.
+Set `YMODEM_SEND` to use another sender, which is run as `$YMODEM_SEND <tty>
+<file>`, such as `ymodem_send`. A second UART boot, `uart-retry`, first sends
+the boot stage a file that is not a FIT, which it has to refuse and ask for again.
 
 CI runs this test on every change, against a prebuilt QEMU that is published
 as a release by the CI of the QEMU branch. The same build can be used locally:
@@ -140,6 +156,61 @@ To boot a different RCPU boot ROM image, set `BOOTROM` to a raw binary:
 ```sh
 BOOTROM=/path/to/bootrom.bin tests/target/run-qemu-boot.sh
 ```
+
+### UART boot
+
+When the RCPU boot mode straps select UART, HILT takes its images over the
+console UART, UART0, with YMODEM, in two steps. Use any YMODEM sender on a
+terminal that is raw, at the console baud rate. Nothing else is printed on
+the UART while a transfer runs. When what arrives is no good, HILT says so and
+waits for it to be sent again, for as long as it takes to get a good one.
+
+1. The bootrom prints `waiting for the SIMG via Ymodem` and polls with `C`,
+   for as long as it takes for a sender to start. The SIMG is written straight
+   to its load address in the SRAM that is free, checked like one read from NOR
+   or SD, and executed:
+
+   ```sh
+   sb build/hilt.simg < /dev/ttyUSB0 > /dev/ttyUSB0
+   ```
+
+2. The HILT boot stage prints `waiting for the FIT via Ymodem` and takes the
+   platform firmware FIT the same way. The FIT is not held in memory: each
+   image is written to its load address as its data arrives. Two kinds of
+   check follow from that:
+
+   - Before an image is written, its load range is checked, and so is the FIT
+     structure that describes it. Images may only load to SRAM that HILT does
+     not use, or to the CPL SRAM. DDR is not a destination: a platform
+     firmware FIT that loads to DDR is refused, from the UART and from NOR or
+     SD alike, which no longer take any address. A window for DDR belongs here
+     once the platform says where DDR may be written and when it is ready.
+   - The images are checked against their crc32 once the whole FIT is in, so
+     that no ACK waits for a hash. By then the data is already in memory: a
+     FIT that fails its hashes, or that stops half way, can have overwritten
+     the free SRAM or the CPL SRAM it was loading to. What a failure prevents
+     is the run: nothing is executed, and HILT asks for the FIT again.
+
+   Once it is complete and checked, HILT hands off to its firmware image.
+
+   ```sh
+   sb build/platform-fw.fit < /dev/ttyUSB0 > /dev/ttyUSB0
+   ```
+
+   The transfer takes as long as the wire does. YMODEM sends the file in
+   1024 byte packets of 1029 bytes, at 10 bits a byte on the line, and waits
+   for each to be ACKed. With the receiver's work on each packet that comes to
+   about 1.07 s a packet at 9600 baud and 0.1 s at 115200 baud. The images are
+   then checked, which takes a fraction of a second at 5 MHz. As an estimate:
+
+   | FIT size            | 9600 baud | 115200 baud |
+   |---------------------|-----------|-------------|
+   | 66 KB (placeholder) | 70 s      | 7 s         |
+   | 256 KB              | 4.5 min   | 27 s        |
+   | 768 KB (the slot)   | 14 min    | 80 s        |
+
+   The console baud rate is a boot setting, set when the image is built with
+   `-Dbaud=`, and is 9600 by default. A sender that sends 128 byte packets takes longer.
 
 ## Boot settings
 
@@ -253,7 +324,7 @@ Or run clang-format by hand, using the version given in
 `.pre-commit-config.yaml`:
 
 ```sh
-git ls-files -z -- '*.c' '*.h' ':!lib/libfdt' ':!lib/compiler-rt' | xargs -0 clang-format -i
+git ls-files -z -- '*.c' '*.h' ':!lib/libfdt' ':!lib/compiler-rt' ':!lib/ymodem' | xargs -0 clang-format -i
 ```
 
 ## License

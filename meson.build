@@ -28,8 +28,14 @@ hilt_inc = include_directories(
 )
 
 # simg parsing source code. Must be able to be compiled on the host for testing
-image_sources = files('src/crc32.c', 'src/image/simg.c', 'src/image/boot_image.c')
-fit_sources = files('src/image/fit.c')
+image_sources = files(
+  'src/crc32.c',
+  'src/memcopy32.c',
+  'src/image/simg.c',
+  'src/image/boot_image.c',
+  'src/image/load_window.c',
+)
+fit_sources = files('src/image/fit.c', 'src/image/fit_stream.c')
 # Block device and partition table code, also compiled on the host for testing
 block_sources = files('src/block/block.c', 'src/block/gpt.c')
 
@@ -120,6 +126,19 @@ if meson.is_cross_build()
     override_options: ['werror=false', 'warning_level=0'],
   )
 
+  # The YMODEM receiver of the bootrom takes an image over the UART.
+  ymodem_inc = include_directories('lib/ymodem', is_system: true)
+  libymodem = static_library(
+    'ymodem',
+    'lib/ymodem/ymodem.c',
+    include_directories: ymodem_inc,
+    dependencies: [libc_dep],
+  )
+  libymodem_dep = declare_dependency(
+    include_directories: ymodem_inc,
+    link_with: libymodem,
+  )
+
   # libfdt needs libc_dep for picolibc's headers.
   libfdt = static_library(
     'fdt',
@@ -187,17 +206,22 @@ if meson.is_cross_build()
       configuration: regions,
     )
 
-    # bootrom does use fdt or fits.
+    # bootrom does not use fdt or fits.
     enable_fdt = variant == 'sram'
+    # Both stages take images over the UART. Only the bootrom takes a SIMG.
+    enable_uart_boot = true
 
     hilt_elf += {variant: executable(
       name + '.elf',
       sources,
       enable_fdt ? fit_sources : [],
       include_directories: hilt_inc,
-      c_args: enable_fdt ? ['-DENABLE_FDT'] : [],
+      c_args: (enable_fdt ? ['-DENABLE_FDT'] : []) +
+              (enable_uart_boot ? ['-DENABLE_UART_BOOT'] : []),
       # libfdt.a needs string functions from libc.a, so it links first.
-      dependencies: (enable_fdt ? [libfdt_dep] : []) + [libc_dep],
+      dependencies: (enable_fdt ? [libfdt_dep] : []) +
+                    (enable_uart_boot ? [libymodem_dep] : []) +
+                    [libc_dep],
       link_with: compiler_rt,
       link_args: [
         '-T' + linker_script.full_path(),
@@ -246,70 +270,86 @@ if meson.is_cross_build()
     build_by_default: true,
   )
 
+  # The platform-fw FIT for the silicon, and one for the tt-atlantis QEMU, whose
+  # placeholder differs in where cpl-fw loads to: QEMU does not model the CPL SRAM.
   platform_fw_option = get_option('platform-fw')
+  platform_fw_fits = {}
   if platform_fw_option != ''
-    platform_fw_fit = files(platform_fw_option)
+    # The FIT is used for both. The tests find the one for the QEMU by its name.
+    platform_fw_fits += {
+      'silicon': files(platform_fw_option),
+      'qemu': custom_target(
+        'platform-fw-qemu.fit',
+        input: files(platform_fw_option),
+        output: 'platform-fw-qemu.fit',
+        command: ['cp', '@INPUT@', '@OUTPUT@'],
+        build_by_default: true,
+      ),
+    }
   else
     # binman is only needed if the platform_fw.fit is not proided
     binman = find_program('binman')
 
-    binman_dir = meson.current_build_dir() / 'platform-fw-binman'
-    platform_fw_fit = custom_target(
-      'platform-fw.fit',
-      input: ['tools/platform-fw-placeholder.dts', rcpu_runtime],
-      output: 'platform-fw.fit',
-      command: [
-        'sh', '-ec',
-        'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -O . && cp platform-fw.fit "$4"',
-        'binman', binman_dir, binman.full_path(),
-        meson.current_source_dir() / 'tools/platform-fw-placeholder.dts',
-        meson.current_build_dir(),
-      ],
-      build_by_default: true,
-    )
+    foreach target, name : {'silicon': 'platform-fw', 'qemu': 'platform-fw-qemu'}
+      dts = 'tools/platform-fw-placeholder' + (target == 'qemu' ? '-qemu' : '') + '.dts'
+      binman_dir = meson.current_build_dir() / name + '-binman'
+      platform_fw_fits += {target: custom_target(
+        name + '.fit',
+        input: [dts, rcpu_runtime, 'src/arch/riscv/cplfw_data.bin'],
+        output: name + '.fit',
+        # binman names its output after the dts, platform-fw.fit
+        command: [
+          'sh', '-ec',
+          'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -I "$5" -O . && cp platform-fw.fit "$6"',
+          'binman', binman_dir, binman.full_path(),
+          meson.current_source_dir() / dts,
+          meson.current_build_dir(),
+          meson.current_source_dir() / 'src/arch/riscv',
+          meson.current_build_dir() / name + '.fit',
+        ],
+        build_by_default: true,
+      )}
+    endforeach
   endif
-
-  # Images placed in the NOR and SD card images
-  nor_images = [hilt_simg, platform_fw_fit]
 
   # The ascalon-fw FIT is optional: its NOR slot is left erased without one.
   ascalon_fw_option = get_option('ascalon-fw')
-  if ascalon_fw_option != ''
-    nor_images += files(ascalon_fw_option)
-  endif
+  ascalon_fw = ascalon_fw_option != '' ? files(ascalon_fw_option) : []
 
-  # Generate the entire NOR image. Use the layout information defined in
-  # src/include/platform/layout.h, the same definitions used by the target
-  hilt_nor = custom_target(
-    'nor.img',
-    input: [mknor, nor_images],
-    output: 'nor.img',
-    command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: files('src/include/platform/layout.h'),
-    build_by_default: true,
-  )
-
-  # Generate a 16MiB NOR image. HAPs is 32MB and boards will be 16MiB. QEMU requires
-  # an image of the exact size.
-  hilt_nor_16m = custom_target(
-    'nor-16m.img',
-    input: [mknor, nor_images],
-    output: 'nor-16m.img',
-    command: [python, '@INPUT0@', '-s', '16M', '-o', '@OUTPUT@', nor_images],
-    depend_files: files('src/include/platform/layout.h'),
-    build_by_default: true,
-  )
-
-  # Generate the SD card image: a GPT disk with a partition for each of the
-  # images, named and sized from the definitions in layout.h.
-  hilt_sd = custom_target(
-    'sd.img',
-    input: [mksd, nor_images],
-    output: 'sd.img',
-    command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
-    build_by_default: true,
-  )
+  # Generate the entire NOR image, a 16MiB one and the SD card image, for the
+  # silicon and for the QEMU. Use the layout information defined in
+  # src/include/platform/layout.h, the same definitions used by the target. The
+  # SD card is a GPT disk with a partition for each of the images, named and
+  # sized from the definitions in layout.h.
+  foreach target, suffix : {'silicon': '', 'qemu': '-qemu'}
+    medium_images = [hilt_simg, platform_fw_fits[target]] + ascalon_fw
+    custom_target(
+      'nor' + suffix + '.img',
+      input: [mknor, medium_images],
+      output: 'nor' + suffix + '.img',
+      command: [python, '@INPUT0@', '-o', '@OUTPUT@', medium_images],
+      depend_files: files('src/include/platform/layout.h'),
+      build_by_default: true,
+    )
+    # HAPs is 32MB and boards will be 16MiB. QEMU requires an image of the exact
+    # size.
+    custom_target(
+      'nor-16m' + suffix + '.img',
+      input: [mknor, medium_images],
+      output: 'nor-16m' + suffix + '.img',
+      command: [python, '@INPUT0@', '-s', '16M', '-o', '@OUTPUT@', medium_images],
+      depend_files: files('src/include/platform/layout.h'),
+      build_by_default: true,
+    )
+    custom_target(
+      'sd' + suffix + '.img',
+      input: [mksd, medium_images],
+      output: 'sd' + suffix + '.img',
+      command: [python, '@INPUT0@', '-o', '@OUTPUT@', medium_images],
+      depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
+      build_by_default: true,
+    )
+  endforeach
 else
   # ---- host unit tests ----
   libfdt = static_library(
@@ -358,6 +398,53 @@ else
 
   test('simg', test_simg, args: [golden_simg])
 
+  test_memcopy32 = executable(
+    'test_memcopy32',
+    'tests/host/test_memcopy32.c',
+    include_directories: hilt_inc,
+    link_with: image_lib,
+  )
+
+  test('memcopy32', test_memcopy32)
+
+  test_crc32 = executable(
+    'test_crc32',
+    'tests/host/test_crc32.c',
+    include_directories: hilt_inc,
+    link_with: image_lib,
+  )
+
+  test('crc32', test_crc32)
+
+  # The size that the YMODEM receiver takes from the header block
+  test_ymodem_header = executable(
+    'test_ymodem_header',
+    ['tests/host/test_ymodem_header.c', 'lib/ymodem/ymodem.c'],
+    include_directories: include_directories('lib/ymodem'),
+  )
+
+  test('ymodem_header', test_ymodem_header)
+
+  # What the receiver drops from the line around an ACK
+  test_ymodem_ack = executable(
+    'test_ymodem_ack',
+    ['tests/host/test_ymodem_ack.c', 'lib/ymodem/ymodem.c'],
+    include_directories: include_directories('lib/ymodem'),
+  )
+
+  test('ymodem_ack', test_ymodem_ack)
+
+  test_boot_image = executable(
+    'test_boot_image',
+    'tests/host/test_boot_image.c',
+    include_directories: hilt_inc,
+    c_args: ['-DENABLE_FDT'],
+    dependencies: libfdt_dep,
+    link_with: image_lib,
+  )
+
+  test('boot_image', test_boot_image, args: [golden_simg])
+
   test_fit = executable(
     'test_fit',
     'tests/host/test_fit.c',
@@ -403,4 +490,89 @@ else
   )
 
   test('gpt', test_gpt, args: [golden_sd, golden_simg])
+
+  test_load_window = executable(
+    'test_load_window',
+    'tests/host/test_load_window.c',
+    include_directories: hilt_inc,
+    c_args: ['-DENABLE_FDT'],
+    dependencies: libfdt_dep,
+    link_with: image_lib,
+  )
+
+  # Exit status 77 skips the load tests if the target addresses cannot be mapped
+  test('load_window', test_load_window)
+
+  test_fit_stream = executable(
+    'test_fit_stream',
+    'tests/host/test_fit_stream.c',
+    include_directories: hilt_inc,
+    c_args: ['-DENABLE_FDT'],
+    dependencies: libfdt_dep,
+    link_with: image_lib,
+  )
+
+  test('fit_stream', test_fit_stream)
+
+  # The same through the YMODEM receiver, as HILT receives a FIT over the UART
+  test_fit_stream_ymodem = executable(
+    'test_fit_stream_ymodem',
+    ['tests/host/test_fit_stream_ymodem.c', 'lib/ymodem/ymodem.c'],
+    include_directories: [hilt_inc, include_directories('lib/ymodem')],
+    c_args: ['-DENABLE_FDT'],
+    dependencies: libfdt_dep,
+    link_with: image_lib,
+  )
+
+  test('fit_stream_ymodem', test_fit_stream_ymodem)
+
+  # The placeholder platform-fw FITs, from their DTS, need binman
+  binman = find_program('binman', required: false)
+  if binman.found()
+    # binman wants the runtime's blob to exist. Its contents do not matter here.
+    runtime_stub = custom_target(
+      'rcpu_runtime-placeholder.bin',
+      output: 'rcpu_runtime-placeholder.bin',
+      command: [python, '-c', 'import sys; open(sys.argv[1], "wb").write(bytes(range(256)) * 4)', '@OUTPUT@'],
+    )
+    host_fits = {}
+    foreach name, dts : {
+      'platform-fw': 'tools/platform-fw-placeholder.dts',
+      'platform-fw-qemu': 'tools/platform-fw-placeholder-qemu.dts',
+    }
+      host_fits += {name: custom_target(
+        name + '.fit',
+        input: [dts, runtime_stub, 'src/arch/riscv/cplfw_data.bin'],
+        output: name + '.fit',
+        command: [
+          'sh', '-ec',
+          'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -I "$5" -O . && cp platform-fw.fit "$6"',
+          'binman', meson.current_build_dir() / name + '-binman', binman.full_path(),
+          meson.current_source_dir() / dts,
+          meson.current_build_dir(),
+          meson.current_source_dir() / 'src/arch/riscv',
+          meson.current_build_dir() / name + '.fit',
+        ],
+      )}
+    endforeach
+
+    test_platform_fw_fit = executable(
+      'test_platform_fw_fit',
+      'tests/host/test_platform_fw_fit.c',
+      include_directories: hilt_inc,
+      c_args: ['-DENABLE_FDT'],
+      dependencies: libfdt_dep,
+      link_with: image_lib,
+    )
+
+    test(
+      'platform_fw_fit',
+      test_platform_fw_fit,
+      args: [
+        host_fits['platform-fw'],
+        host_fits['platform-fw-qemu'],
+        files('src/arch/riscv/cplfw_data.bin'),
+      ],
+    )
+  endif
 endif

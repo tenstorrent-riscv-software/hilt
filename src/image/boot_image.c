@@ -10,24 +10,11 @@
 #include <stdio.h>
 #include <types.h>
 
-int load_simg(const struct boot_image *image, boot_image_read_fn read, void *ctx,
-              uint32_t *entry)
+/* Check the header of a SIMG against what the image expects of it. */
+static int check_simg_header(const struct boot_image *image,
+                             const struct simg_header *hdr)
 {
-    uint8_t *dest = (uint8_t *)image->load_addr;
-    struct simg_header *hdr = (struct simg_header *)dest;
     enum simg_status st;
-    uint64_t rest;
-    int rc;
-
-    if (image->max_size < SIMG_HEADER_SIZE + SIMG_SIGNATURE_SIZE) {
-        return -EINVAL;
-    }
-
-    rc = read(ctx, 0, hdr, SIMG_HEADER_SIZE);
-    if (rc) {
-        printf("%s: header read failed: %d\n", image->name, rc);
-        return rc;
-    }
 
     st = simg_validate_header(hdr);
     if (st == SIMG_OK) {
@@ -41,18 +28,20 @@ int load_simg(const struct boot_image *image, boot_image_read_fn read, void *ctx
         return -EBADMSG;
     }
 
-    rest = hdr->payload_length + SIMG_SIGNATURE_SIZE;
     if (hdr->payload_length > image->max_size - SIMG_HEADER_SIZE - SIMG_SIGNATURE_SIZE) {
         printf("%s: %u byte payload does not fit the 0x%x byte slot\n", image->name,
                (unsigned)hdr->payload_length, (unsigned)image->max_size);
         return -ENOSPC;
     }
+    return 0;
+}
 
-    rc = read(ctx, SIMG_HEADER_SIZE, dest + SIMG_HEADER_SIZE, (size_t)rest);
-    if (rc) {
-        printf("%s: payload read failed: %d\n", image->name, rc);
-        return rc;
-    }
+/* Check the payload of a SIMG in memory at load_addr and set the entry. */
+static int check_simg_payload(const struct boot_image *image, uint32_t *entry)
+{
+    const uint8_t *dest = (const uint8_t *)image->load_addr;
+    const struct simg_header *hdr = (const struct simg_header *)dest;
+    enum simg_status st;
 
     st = simg_verify_payload_crc(hdr, dest + SIMG_HEADER_SIZE,
                                  (size_t)hdr->payload_length);
@@ -72,6 +61,72 @@ int load_simg(const struct boot_image *image, boot_image_read_fn read, void *ctx
     printf("%s: %u bytes loaded to 0x%08x, CRC ok\n", image->name,
            (unsigned)hdr->payload_length, (unsigned)image->load_addr);
     return 0;
+}
+
+int load_simg(const struct boot_image *image, boot_image_read_fn read, void *ctx,
+              uint32_t *entry)
+{
+    uint8_t *dest = (uint8_t *)image->load_addr;
+    struct simg_header *hdr = (struct simg_header *)dest;
+    int rc;
+
+    if (image->max_size < SIMG_HEADER_SIZE + SIMG_SIGNATURE_SIZE) {
+        return -EINVAL;
+    }
+
+    rc = read(ctx, 0, hdr, SIMG_HEADER_SIZE);
+    if (rc) {
+        printf("%s: header read failed: %d\n", image->name, rc);
+        return rc;
+    }
+
+    rc = check_simg_header(image, hdr);
+    if (rc) {
+        return rc;
+    }
+
+    rc = read(ctx, SIMG_HEADER_SIZE, dest + SIMG_HEADER_SIZE,
+              (size_t)(hdr->payload_length + SIMG_SIGNATURE_SIZE));
+    if (rc) {
+        printf("%s: payload read failed: %d\n", image->name, rc);
+        return rc;
+    }
+
+    return check_simg_payload(image, entry);
+}
+
+int boot_image_check_simg(const struct boot_image *image, size_t len, uint32_t *entry)
+{
+    const struct simg_header *hdr;
+    int rc;
+
+    if (!image || !entry || image->is_fit) {
+        return -EINVAL;
+    }
+    if (image->max_size < SIMG_HEADER_SIZE + SIMG_SIGNATURE_SIZE ||
+        len > image->max_size) {
+        return -EINVAL;
+    }
+    if (len < SIMG_HEADER_SIZE) {
+        printf("%s: %u bytes is too short for a SIMG header\n", image->name,
+               (unsigned)len);
+        return -EBADMSG;
+    }
+
+    hdr = (const struct simg_header *)image->load_addr;
+    rc = check_simg_header(image, hdr);
+    if (rc) {
+        return rc;
+    }
+
+    /* The sender may pad the file out to a whole block. */
+    if (len < SIMG_HEADER_SIZE + hdr->payload_length + SIMG_SIGNATURE_SIZE) {
+        printf("%s: %u bytes is too short for the %u byte payload\n", image->name,
+               (unsigned)len, (unsigned)hdr->payload_length);
+        return -EBADMSG;
+    }
+
+    return check_simg_payload(image, entry);
 }
 
 static int fit_errno(enum fit_status st)
@@ -102,6 +157,12 @@ static int load_fit_image(const struct boot_image *image, const char *prop, int 
         return -EBADMSG;
     }
 
+    if (image->load_ok && !image->load_ok(img->load, img->data_size)) {
+        printf("%s: %s: 0x%x bytes at 0x%08x is not loadable\n", image->name, img->name,
+               (unsigned)img->data_size, (unsigned)img->load);
+        return -EINVAL;
+    }
+
     /* fit_open() bounded data_offset + data_size by max_size, so no overflow. */
     dest = (void *)(uintptr_t)img->load;
     rc = read(ctx, (uint32_t)img->data_offset, dest, img->data_size);
@@ -119,6 +180,30 @@ static int load_fit_image(const struct boot_image *image, const char *prop, int 
     printf("%s: %s: %u bytes loaded to 0x%08x, hash ok\n", image->name, img->name,
            (unsigned)img->data_size, (unsigned)img->load);
     return 0;
+}
+
+/*
+ * Is the firmware's entry point inside an image that is to be loaded? The images
+ * loaded are the first firmware image, as in load_fit(), and the loadables. A FIT
+ * that cannot be read is left for the load to report.
+ */
+static bool fit_entry_loaded(const struct fit *fit, int cfg, uint32_t entry)
+{
+    static const char *const roles[] = { "firmware", "loadables" };
+    struct fit_image img;
+
+    for (size_t r = 0; r < sizeof(roles) / sizeof(roles[0]); r++) {
+        for (unsigned int i = 0; fit_open_image(fit, cfg, roles[r], i, &img) == FIT_OK;
+             i++) {
+            if (r == 0 && i > 0) {
+                break; /* only the first firmware image is loaded */
+            }
+            if (img.has_load && entry >= img.load && entry - img.load < img.data_size) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 /* Load the entire fit images from boot media into memory */
@@ -177,6 +262,14 @@ static int load_fit(const struct boot_image *image, boot_image_read_fn read, voi
 
     /* 0 is an invalid entry for HILT: nothing to hand off to. */
     *entry = 0;
+
+    /* Nothing is loaded for an entry point that is not in the code loaded. */
+    st = fit_open_image(&fit, cfg, "firmware", 0, &img);
+    if (st == FIT_OK && img.has_entry && !fit_entry_loaded(&fit, cfg, img.entry)) {
+        printf("%s: entry 0x%08x is not in an image that is loaded\n", image->name,
+               (unsigned)img.entry);
+        return -EINVAL;
+    }
 
     /* First load firmware, there should only be at most 1 */
     rc = load_fit_image(image, "firmware", cfg, read, 0, ctx, &fit, &img);
