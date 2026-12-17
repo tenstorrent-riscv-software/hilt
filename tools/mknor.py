@@ -14,6 +14,7 @@
 #
 
 import argparse
+import itertools
 import os
 import re
 import sys
@@ -21,7 +22,6 @@ import sys
 from mksimg import (
     SIMG_MAGIC,
     SIMG_PAYLOAD_HILT_BOOT,
-    SIMG_PAYLOAD_PLATFORM_FW,
     parse_simg,
 )
 
@@ -69,7 +69,7 @@ def read_nor_layout(path: str) -> tuple:
 
     # A slot's size limit must not reach into the slot after it.
     offsets = sorted(layout)
-    for off, nxt in zip(offsets, offsets[1:]):
+    for off, nxt in itertools.pairwise(offsets):
         slot = layout[off]
         if off + max_sizes[slot] > nxt:
             sys.exit(f"mknor: {path}: {slot} at {off:#x} with max size "
@@ -117,7 +117,7 @@ def slot_sizes(flash_size: int) -> dict:
     """offset -> slot size: up to where the next slot begins (or the flash
     ends), capped at the loader's size limit for the image."""
     offsets = sorted(NOR_LAYOUT)
-    ends = offsets[1:] + [flash_size]
+    ends = [*offsets[1:], flash_size]
     return {off: max(0, min(min(end, flash_size) - off, MAX_SIZES[NOR_LAYOUT[off]]))
             for off, end in zip(offsets, ends)}
 
