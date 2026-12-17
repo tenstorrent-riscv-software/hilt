@@ -31,8 +31,14 @@ import sys
 import uuid
 import zlib
 
-from mknor import (FDT_MAGIC, LAYOUT_HEADER, MAX_SIZES, SLOT_DEFINES,
-                   parse_size, read_defines)
+from mknor import (
+    FDT_MAGIC,
+    LAYOUT_HEADER,
+    MAX_SIZES,
+    SLOT_DEFINES,
+    parse_size,
+    read_defines,
+)
 from mksimg import SIMG_MAGIC, SIMG_PAYLOAD_HILT_BOOT, parse_simg
 
 BLOCK_SIZE = 512
