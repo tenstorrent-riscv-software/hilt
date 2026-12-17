@@ -19,3 +19,8 @@ repos:
       - id: clang-format
         files: \.(h|c)$
         exclude: ^lib/(libfdt|compiler-rt)/
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: "v0.17.7"
+    hooks:
+      - id: ruff-check
+        files: ^tools/.*\.py$

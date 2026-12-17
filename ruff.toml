@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Tenstorrent USA, Inc.
+#
+# ruff settings for the python tools, checked by CI. The rules are listed
+# rather than left to ruff's defaults, which change between ruff releases.
+
+line-length = 100
+target-version = "py310"
+# The tools import each other: mknor imports mksimg, for example.
+src = ["tools"]
+
+[lint]
+select = ["E", "W", "F", "I", "UP", "RUF"]
