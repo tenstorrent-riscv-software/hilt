@@ -380,6 +380,7 @@
 /* clang-format on */
 
 #define SOC_MMR_BASE         0x40000000
+#define IO_CTRL_MMR_BASE     0x40060000
 #define CPL_RSTCTRL_MMR_BASE 0xA2102000
 #define PCIE_MMR_BASE        0xA8000000
 #define MM_MMR_BASE          0xB0000000
