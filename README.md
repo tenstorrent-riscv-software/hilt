@@ -49,7 +49,7 @@ The following meson options can be set at build time:
 |---------------|---------|-----------|---------------------------------------------------|
 | `platform-fw` | string  | `''`      | Platform firmware FIT to add to the NOR           |
 | `ascalon-fw`  | string  | `''`      | Ascalon firmware FIT to add to the NOR            |
-| `frequency`   | integer | `0`       | System clock in Hz. `0` selects 24 MHz.           |
+| `frequency`   | integer | `0`       | External ref clock frequency in Hz. `0`: the default of `platform` |
 | `baud`        | integer | `9600`    | Console baud rate.                                |
 | `platform`    | combo   | `silicon` | `silicon` (also QEMU), `haps-boot` or `haps-pcie` |
 
@@ -165,7 +165,7 @@ The layout is `struct boot_settings` in
 | `0x0D` | 1    | reserved           | Zero                                          |
 | `0x0E` | 2    | `options`          | Bitmask of boot options, `BOOT_OPTIONS_*`     |
 | `0x10` | 4    | `baud`             | Console baud rate                             |
-| `0x14` | 4    | `frequency`        | External ref clock frequency in Hz            |
+| `0x14` | 4    | `frequency`        | External ref clock frequency in Hz. `0`: the default of `platform` |
 | `0x18` | 8    | `cpl_cluster_fuse` | The CPL's cluster fuse word                   |
 | `0x20` | 8    | `cpl_reset_vector` | Where the Ascalon cores start                 |
 

@@ -20,7 +20,7 @@ option(
   type: 'integer',
   min: 0,
   value: 0,
-  description: 'System clock in Hz. By default 24MHz.',
+  description: 'External reference clock in Hz. 0 leaves it at the platform default: 24MHz for silicon, 2.5MHz for HAPS.',
 )
 
 option(
