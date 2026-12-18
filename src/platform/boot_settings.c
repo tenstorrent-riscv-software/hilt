@@ -16,8 +16,13 @@
 #define PLATFORM_TYPE PLATFORM_EVB
 #endif
 
+/* External reference clock in Hz of the platforms */
+#define OSC_CLOCK_FREQUENCY_SILICON 24000000U /* 24 MHz */
+#define OSC_CLOCK_FREQUENCY_HAPS    2500000U  /* 2.5 MHz */
+
+/* The build can set the frequency. 0 is the default of the platform in use. */
 #ifndef OSC_CLOCK_FREQUENCY
-#define OSC_CLOCK_FREQUENCY (24 * 1000000) /* Default to 24MHz */
+#define OSC_CLOCK_FREQUENCY 0U
 #endif
 
 /* Default to 9600 for now, will override based on efuse value */
@@ -88,7 +93,13 @@ uint16_t boot_settings_options(void)
 
 uint32_t boot_settings_frequency(void)
 {
-    return settings()->frequency;
+    uint32_t frequency = settings()->frequency;
+
+    if (frequency)
+        return frequency;
+
+    /* Not set, use the platform defaults */
+    return is_haps() ? OSC_CLOCK_FREQUENCY_HAPS : OSC_CLOCK_FREQUENCY_SILICON;
 }
 
 uint32_t boot_settings_baud(void)
