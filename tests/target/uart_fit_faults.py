@@ -14,7 +14,7 @@ retransmissions, and the images still have to land and hash correctly.
 Other scenarios send damaged FITs, or stop sending, and check that HILT refuses
 them and does not hand off.
 
-  BUILD       meson build dir with hilt.simg and platform-fw-qemu.fit (default build)
+  BUILD       meson build dir with hilt.simg and platform-fw.fit (default build)
   QEMU_BUILD  dir with qemu-system-riscv64 (default ~/repos/tt-qemu/build)
   SB          the YMODEM sender (default sb)
 """
@@ -241,9 +241,10 @@ def make_variants(src, dest):
     bad[-100] ^= 0x40
     paths["hash"] = bytes(bad)
 
-    # A load address that is neither SRAM that is free nor CPL SRAM
+    # A load address that is neither SRAM that is free nor CPL SRAM, in place
+    # of the CPL SRAM that cpl-fw loads to
     bad = bytearray(fit)
-    bad[:total] = fit[:total].replace(struct.pack(">I", 0x20180000), struct.pack(">I", 0x30000000))
+    bad[:total] = fit[:total].replace(struct.pack(">I", 0xA2140000), struct.pack(">I", 0x30000000))
     paths["load"] = bytes(bad)
 
     paths["notfit"] = bytes(range(256)) * 20
@@ -277,7 +278,7 @@ def main():
     args = ap.parse_args()
 
     args.simg = os.path.join(args.build, "hilt.simg")
-    fit = os.path.join(args.build, "platform-fw-qemu.fit")
+    fit = os.path.join(args.build, "platform-fw.fit")
     if not args.list:
         for f in (args.simg, fit, os.path.join(args.qemu_build, "qemu-system-riscv64")):
             if not os.path.exists(f):
