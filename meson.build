@@ -269,86 +269,69 @@ if meson.is_cross_build()
     build_by_default: true,
   )
 
-  # The platform-fw FIT for the silicon, and one for the tt-atlantis QEMU, whose
-  # placeholder differs in where cpl-fw loads to: QEMU does not model the CPL SRAM.
+  # The platform-fw FIT
   platform_fw_option = get_option('platform-fw')
-  platform_fw_fits = {}
   if platform_fw_option != ''
-    # The FIT is used for both. The tests find the one for the QEMU by its name.
-    platform_fw_fits += {
-      'silicon': files(platform_fw_option),
-      'qemu': custom_target(
-        'platform-fw-qemu.fit',
-        input: files(platform_fw_option),
-        output: 'platform-fw-qemu.fit',
-        command: ['cp', '@INPUT@', '@OUTPUT@'],
-        build_by_default: true,
-      ),
-    }
+    platform_fw_fit = files(platform_fw_option)
   else
     # binman is only needed if the platform_fw.fit is not proided
     binman = find_program('binman')
 
-    foreach target, name : {'silicon': 'platform-fw', 'qemu': 'platform-fw-qemu'}
-      dts = 'tools/platform-fw-placeholder' + (target == 'qemu' ? '-qemu' : '') + '.dts'
-      binman_dir = meson.current_build_dir() / name + '-binman'
-      platform_fw_fits += {target: custom_target(
-        name + '.fit',
-        input: [dts, rcpu_runtime, 'src/arch/riscv/cplfw_data.bin'],
-        output: name + '.fit',
-        # binman names its output after the dts, platform-fw.fit
-        command: [
-          'sh', '-ec',
-          'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -I "$5" -O . && cp platform-fw.fit "$6"',
-          'binman', binman_dir, binman.full_path(),
-          meson.current_source_dir() / dts,
-          meson.current_build_dir(),
-          meson.current_source_dir() / 'src/arch/riscv',
-          meson.current_build_dir() / name + '.fit',
-        ],
-        build_by_default: true,
-      )}
-    endforeach
+    dts = 'tools/platform-fw-placeholder.dts'
+    binman_dir = meson.current_build_dir() / 'platform-fw-binman'
+    platform_fw_fit = custom_target(
+      'platform-fw.fit',
+      input: [dts, rcpu_runtime, 'src/arch/riscv/cplfw_data.bin'],
+      output: 'platform-fw.fit',
+      # binman names its output after the dts, platform-fw.fit
+      command: [
+        'sh', '-ec',
+        'mkdir -p "$1" && cd "$1" && "$2" build -d "$3" -I "$4" -I "$5" -O . && cp platform-fw.fit "$6"',
+        'binman', binman_dir, binman.full_path(),
+        meson.current_source_dir() / dts,
+        meson.current_build_dir(),
+        meson.current_source_dir() / 'src/arch/riscv',
+        meson.current_build_dir() / 'platform-fw.fit',
+      ],
+      build_by_default: true,
+    )
   endif
 
   # The ascalon-fw FIT is optional: its NOR slot is left erased without one.
   ascalon_fw_option = get_option('ascalon-fw')
   ascalon_fw = ascalon_fw_option != '' ? files(ascalon_fw_option) : []
 
-  # Generate the entire NOR image, a 16MiB one and the SD card image, for the
-  # silicon and for the QEMU. Use the layout information defined in
-  # src/include/platform/layout.h, the same definitions used by the target. The
-  # SD card is a GPT disk with a partition for each of the images, named and
-  # sized from the definitions in layout.h.
-  foreach target, suffix : {'silicon': '', 'qemu': '-qemu'}
-    medium_images = [hilt_simg, platform_fw_fits[target]] + ascalon_fw
-    custom_target(
-      'nor' + suffix + '.img',
-      input: [mknor, medium_images],
-      output: 'nor' + suffix + '.img',
-      command: [python, '@INPUT0@', '-o', '@OUTPUT@', medium_images],
-      depend_files: files('src/include/platform/layout.h'),
-      build_by_default: true,
-    )
-    # HAPs is 32MB and boards will be 16MiB. QEMU requires an image of the exact
-    # size.
-    custom_target(
-      'nor-16m' + suffix + '.img',
-      input: [mknor, medium_images],
-      output: 'nor-16m' + suffix + '.img',
-      command: [python, '@INPUT0@', '-s', '16M', '-o', '@OUTPUT@', medium_images],
-      depend_files: files('src/include/platform/layout.h'),
-      build_by_default: true,
-    )
-    custom_target(
-      'sd' + suffix + '.img',
-      input: [mksd, medium_images],
-      output: 'sd' + suffix + '.img',
-      command: [python, '@INPUT0@', '-o', '@OUTPUT@', medium_images],
-      depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
-      build_by_default: true,
-    )
-  endforeach
+  # Generate the entire NOR image, a 16MiB one and the SD card image. Use the
+  # layout information defined in src/include/platform/layout.h, the same
+  # definitions used by the target. The SD card is a GPT disk with a partition
+  # for each of the images, named and sized from the definitions in layout.h.
+  medium_images = [hilt_simg, platform_fw_fit] + ascalon_fw
+  custom_target(
+    'nor.img',
+    input: [mknor, medium_images],
+    output: 'nor.img',
+    command: [python, '@INPUT0@', '-o', '@OUTPUT@', medium_images],
+    depend_files: files('src/include/platform/layout.h'),
+    build_by_default: true,
+  )
+  # HAPs is 32MB and boards will be 16MiB. QEMU requires an image of the exact
+  # size.
+  custom_target(
+    'nor-16m.img',
+    input: [mknor, medium_images],
+    output: 'nor-16m.img',
+    command: [python, '@INPUT0@', '-s', '16M', '-o', '@OUTPUT@', medium_images],
+    depend_files: files('src/include/platform/layout.h'),
+    build_by_default: true,
+  )
+  custom_target(
+    'sd.img',
+    input: [mksd, medium_images],
+    output: 'sd.img',
+    command: [python, '@INPUT0@', '-o', '@OUTPUT@', medium_images],
+    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
+    build_by_default: true,
+  )
 else
   # ---- host unit tests ----
   libfdt = static_library(

@@ -76,10 +76,6 @@ Build outputs are produced in the build/ directory:
 - `sd.img` - 32 MiB SD card image: a GPT disk with a partition each for
    hilt.simg, the U-Boot environment, the platform-fw FIT and the ascalon-fw
    FIT
-- `platform-fw-qemu.fit`, `nor-qemu.img`, `nor-16m-qemu.img`, `sd-qemu.img` - the
-  same for the tt-atlantis QEMU, which does not model the CPL SRAM: the
-  placeholder FIT loads cpl-fw to unused SRAM instead of `0xa2140000`.
-  `tests/target` boots these.
 - `hilt-rom.bin` / `hilt-rom.elf` - bootrom image
 - `hilt-rom_h.hex` / `hilt-rom_l.hex` - bootrom memory files for HAPS
 
