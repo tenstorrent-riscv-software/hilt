@@ -2,14 +2,12 @@
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 Tenstorrent USA, Inc.
  *
- * Host-side test of the placeholder platform-fw FITs: the one for the silicon
- * and the one for the tt-atlantis QEMU, each built from its own DTS. They are
- * streamed through fit_stream as the UART boot receives them, into a model of
- * the memory the SRAM stage may load to, and have to load with their hashes
- * good, with cpl-fw where its DTS says. QEMU does not model the CPL SRAM, so its
- * FIT has to load without it, and the silicon FIT must not.
+ * Host-side test of the placeholder platform-fw FIT. It is streamed through
+ * fit_stream as the UART boot receives it, into a model of the memory the SRAM
+ * stage may load to, and has to load with its hashes good, with cpl-fw in the
+ * CPL SRAM, where its DTS says. Without the CPL SRAM it must be refused.
  *
- * Usage: test_platform_fw_fit silicon.fit qemu.fit cplfw_data.bin
+ * Usage: test_platform_fw_fit platform-fw.fit cplfw_data.bin
  */
 
 #include <errno.h>
@@ -36,10 +34,8 @@ static int failures;
 #define CPL_BASE  0xa2140000u
 #define CPL_SIZE  0x10000u
 
-/* Where the DTS files put the images */
-#define RUNTIME_LOAD     0x20150000u
-#define CPL_LOAD_SILICON CPL_BASE
-#define CPL_LOAD_QEMU    0x20180000u
+/* Where the DTS puts the runtime. cpl-fw goes to the base of the CPL SRAM. */
+#define RUNTIME_LOAD 0x20150000u
 
 static uint8_t sram[SRAM_SIZE];
 static uint8_t cpl[CPL_SIZE];
@@ -51,16 +47,13 @@ struct machine {
     bool has_cpl;
 };
 
-static const struct load_window silicon_windows[] = {
+static const struct load_window windows[] = {
     { SRAM_BASE, SRAM_SIZE },
     { CPL_BASE, CPL_SIZE },
 };
-static const struct load_window qemu_windows[] = {
-    { SRAM_BASE, SRAM_SIZE },
-};
 
-static const struct machine silicon = { silicon_windows, 2, true };
-static const struct machine qemu = { qemu_windows, 1, false };
+static const struct machine atlantis = { windows, 2, true };
+static const struct machine no_cpl = { windows, 1, false };
 
 static bool range_ok(void *ctx, uint32_t addr, size_t size)
 {
@@ -127,46 +120,27 @@ static int stream(const struct machine *m, const uint8_t *fit, size_t len,
 
 int main(int argc, char **argv)
 {
-    size_t silicon_len, qemu_len, cpl_len;
-    uint8_t *silicon_fit, *qemu_fit, *cpl_fw;
+    size_t fit_len, cpl_len;
+    uint8_t *fit, *cpl_fw;
     uint32_t entry;
 
-    if (argc != 4) {
-        fprintf(stderr, "usage: %s silicon.fit qemu.fit cplfw_data.bin\n", argv[0]);
+    if (argc != 3) {
+        fprintf(stderr, "usage: %s platform-fw.fit cplfw_data.bin\n", argv[0]);
         return 1;
     }
-    silicon_fit = slurp(argv[1], &silicon_len);
-    qemu_fit = slurp(argv[2], &qemu_len);
-    cpl_fw = slurp(argv[3], &cpl_len);
+    fit = slurp(argv[1], &fit_len);
+    cpl_fw = slurp(argv[2], &cpl_len);
     CHECK(cpl_len <= CPL_SIZE);
 
-    /* The silicon FIT loads cpl-fw to the CPL SRAM, and the runtime to SRAM */
-    CHECK(stream(&silicon, silicon_fit, silicon_len, &entry) == 0);
+    /* The FIT loads cpl-fw to the CPL SRAM, and the runtime to SRAM */
+    CHECK(stream(&atlantis, fit, fit_len, &entry) == 0);
     CHECK(entry == RUNTIME_LOAD);
-    CHECK(CPL_LOAD_SILICON == CPL_BASE);
     CHECK(memcmp(cpl, cpl_fw, cpl_len) == 0);
-    CHECK(memcmp(sram + (CPL_LOAD_QEMU - SRAM_BASE), cpl_fw, cpl_len) != 0);
 
-    /* The QEMU FIT loads cpl-fw to SRAM and does not touch the CPL SRAM */
-    CHECK(stream(&qemu, qemu_fit, qemu_len, &entry) == 0);
-    CHECK(entry == RUNTIME_LOAD);
-    CHECK(memcmp(sram + (CPL_LOAD_QEMU - SRAM_BASE), cpl_fw, cpl_len) == 0);
-    for (size_t i = 0; i < CPL_SIZE; i++) {
-        if (cpl[i]) {
-            CHECK(!"the CPL SRAM was written");
-            break;
-        }
-    }
+    /* It cannot be loaded where there is no CPL SRAM: refused */
+    CHECK(stream(&no_cpl, fit, fit_len, &entry) == -EINVAL);
 
-    /* The QEMU FIT also loads on the silicon */
-    CHECK(stream(&silicon, qemu_fit, qemu_len, &entry) == 0);
-    CHECK(entry == RUNTIME_LOAD);
-
-    /* The silicon FIT cannot be loaded where there is no CPL SRAM: refused */
-    CHECK(stream(&qemu, silicon_fit, silicon_len, &entry) == -EINVAL);
-
-    free(silicon_fit);
-    free(qemu_fit);
+    free(fit);
     free(cpl_fw);
     if (failures) {
         fprintf(stderr, "%d failures\n", failures);
