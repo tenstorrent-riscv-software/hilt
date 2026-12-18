@@ -128,7 +128,7 @@ BOOT_MODES=sd ./tests/target/run-qemu-boot.sh
 
 The UART boot makes the bootrom wait on the RCPU console for `hilt.simg` to be
 sent with YMODEM. The boot stage then waits for the platform firmware FIT, which
-is sent the same way, from `platform-fw-qemu.fit` unless `PLATFORM_FW_FIT` names
+is sent the same way, from `platform-fw.fit` unless `PLATFORM_FW_FIT` names
 another, and has to hand off to it. The test sends them with `sb` from lrzsz.
 Set `YMODEM_SEND` to use another sender, which is run as `$YMODEM_SEND <tty>
 <file>`, such as `ymodem_send`. A second UART boot, `uart-retry`, first sends

@@ -22,13 +22,13 @@
 # Environment:
 #   BOOT_MODES  boot media to test, in order, of nor, sd, uart and uart-retry
 #               (default: "nor sd uart uart-retry")
-#   BUILD       meson build dir with nor-qemu.img, sd-qemu.img, hilt.simg and hilt-rom.bin
+#   BUILD       meson build dir with nor.img, sd.img, hilt.simg and hilt-rom.bin
 #               (default: build)
 #   YMODEM_SEND ymodem_send style tool, run as "$YMODEM_SEND <tty> <file>", that
 #               sends hilt.simg and the FIT for the uart boots
 #               (default: sb from lrzsz)
 #   PLATFORM_FW_FIT  the platform firmware FIT to send for the uart boots
-#               (default: $BUILD/platform-fw-qemu.fit)
+#               (default: $BUILD/platform-fw.fit)
 #   QEMU_BUILD  dir with qemu-system-riscv64
 #               (default: ../out/qemu relative to the repo, the cihub layout)
 #   BOOTROM     raw binary to load as the RCPU boot ROM
@@ -53,7 +53,7 @@ TIMEOUT=${TIMEOUT:-60}
 
 BOOT_MODES=${BOOT_MODES:-nor sd uart uart-retry}
 YMODEM_SEND=${YMODEM_SEND:-}
-PLATFORM_FW_FIT=${PLATFORM_FW_FIT:-$BUILD/platform-fw-qemu.fit}
+PLATFORM_FW_FIT=${PLATFORM_FW_FIT:-$BUILD/platform-fw.fit}
 BOOTROM=${BOOTROM:-$BUILD/hilt-rom.bin}
 RCPU_CPU=${RCPU_CPU:-7}
 
@@ -173,12 +173,12 @@ boot_test() {
     # the boot mode.
     case "$mode" in
     nor)
-        medium=$BUILD/nor-qemu.img
+        medium=$BUILD/nor.img
         drive=(-drive "if=mtd,format=raw,file=$medium")
         mode_name=NOR
         ;;
     sd)
-        medium=$BUILD/sd-qemu.img
+        medium=$BUILD/sd.img
         # SDIO0, the controller the RCPU boots from, takes the third SD drive.
         drive=(-drive "if=sd,index=2,format=raw,file=$medium")
         mode_name=SD

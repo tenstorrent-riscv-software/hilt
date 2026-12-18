@@ -159,10 +159,8 @@ jobs:
             build/nor.img
             build/nor-16m.img
             build/sd.img
-            build/nor-qemu.img
-            build/sd-qemu.img
             build/hilt.simg
-            build/platform-fw-qemu.fit
+            build/platform-fw.fit
           if-no-files-found: error
 
   # Boot the images the build job produced on the tt-atlantis QEMU machine.
