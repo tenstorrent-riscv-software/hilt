@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <util.h>
+
 #define BOOT_OPTIONS_SRAM_BOOT       BIT(0) /* Ascalon boots from SRAM, not DDR */
 #define BOOT_OPTIONS_NO_DDR_TRAINING BIT(1) /* DDR training is not run */
 #define BOOT_OPTIONS_NO_WATCHDOG     BIT(2) /* the watchdogs are not started */
