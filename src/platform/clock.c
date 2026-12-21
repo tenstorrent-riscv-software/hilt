@@ -684,9 +684,9 @@ static uint64_t hsio_clock_frequency(uint32_t osc_frequency)
     return pll_frequency(osc_frequency, &hsio_pll_dividers);
 }
 
-uint64_t sdio_clock_frequency(uint32_t osc_frequency, bool haps)
+uint64_t sdio_clock_frequency(uint32_t osc_frequency, bool haps, unsigned int dev)
 {
-    uint32_t cfg, div;
+    uint32_t cfg, cfg1, div;
 
     /* The HAPS models clock the SD controller at the oscillator rate. */
     if (haps) {
@@ -702,17 +702,25 @@ uint64_t sdio_clock_frequency(uint32_t osc_frequency, bool haps)
     }
 
     cfg = hsio_mmr_read(MMR_HSIO_CLK_DIV_CFG);
+    cfg1 = hsio_mmr_read(MMR_HSIO_CLK_DIV_CFG1);
 
     /*
      * The card clock is either the HSIO rtc clock, divided from the
-     * oscillator, or the HSIO PLL clock through the card clock divider.
+     * oscillator, or the HSIO PLL clock through the controller's card clock
+     * divider.
      */
-    if (!(hsio_mmr_read(MMR_HSIO_CLK_DIV_CFG1) & HSIO_CLK_DIV_CFG1_SDIO0_CC_CLK_SEL)) {
+    if (!(cfg1 & (dev ? HSIO_CLK_DIV_CFG1_SDIO1_CC_CLK_SEL
+                      : HSIO_CLK_DIV_CFG1_SDIO0_CC_CLK_SEL))) {
         div = (cfg & HSIO_CLK_DIV_CFG_RTC_MASK) >> HSIO_CLK_DIV_CFG_RTC_SHIFT;
         return osc_frequency / (div + 1);
     }
 
-    div = (cfg & HSIO_CLK_DIV_CFG_SDIO0_CC_MASK) >> HSIO_CLK_DIV_CFG_SDIO0_CC_SHIFT;
+    if (dev) {
+        div =
+            (cfg1 & HSIO_CLK_DIV_CFG1_SDIO1_CC_MASK) >> HSIO_CLK_DIV_CFG1_SDIO1_CC_SHIFT;
+    } else {
+        div = (cfg & HSIO_CLK_DIV_CFG_SDIO0_CC_MASK) >> HSIO_CLK_DIV_CFG_SDIO0_CC_SHIFT;
+    }
     return hsio_clock_frequency(osc_frequency) / (div + 1);
 }
 
