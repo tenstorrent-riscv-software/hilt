@@ -221,7 +221,7 @@ void clock_init(void)
 
     rc = clock_asc_init();
     if (!rc) {
-        reset_cpl_release();
+        reset_cpl_release(false);
     } else {
         printf("Failure initializing the Ascalon clocks rc=%d\n", rc);
     }
