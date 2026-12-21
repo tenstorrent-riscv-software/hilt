@@ -752,3 +752,17 @@ uint64_t mtimer_clock_frequency(uint32_t osc_frequency, bool haps)
     rtc = (cfg & SOC_RCPU_DIV_CFG_RTC_MASK) >> SOC_RCPU_DIV_CFG_RTC_SHIFT;
     return rcpu_clock_frequency(osc_frequency, haps) / (div4 + 1) / (rtc + 1);
 }
+
+uint64_t otp_clock_frequency(uint32_t osc_frequency, bool haps)
+{
+    uint32_t div2;
+
+    /* The HAPS models clock the OTP controller at the oscillator rate. */
+    if (haps) {
+        return osc_frequency;
+    }
+
+    div2 = (soc_mmr_read(MMR_SOC_RCPU_DIV_CFG) & SOC_RCPU_DIV_CFG_DIV2_MASK) >>
+           SOC_RCPU_DIV_CFG_DIV2_SHIFT;
+    return rcpu_clock_frequency(osc_frequency, haps) / (div2 + 1);
+}
