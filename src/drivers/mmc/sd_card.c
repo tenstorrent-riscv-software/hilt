@@ -46,9 +46,6 @@
 /* The SD clock has to run for 74 cycles before the first command. */
 #define SD_POWER_UP_CLOCK_US 1000
 
-/* The block count register of the host controller is 16 bits wide. */
-#define SD_MAX_BLOCKS_PER_CMD 0xffffu
-
 static int sd_cmd(const struct sd_card *card, uint8_t index, uint32_t arg,
                   enum sdhci_resp resp_type, uint32_t *resp)
 {
@@ -174,15 +171,21 @@ static int sd_power_up(struct sd_card *card)
     return 0;
 }
 
-int sd_card_init(struct sd_card *card, struct sdhci *host, uint32_t max_clk_hz)
+int sd_card_init(struct sd_card *card, struct sdhci *host, uint32_t max_clk_hz,
+                 uint16_t max_blocks)
 {
     uint32_t resp[4];
     int rc;
+
+    if (!max_blocks) {
+        return -EINVAL;
+    }
 
     card->host = host;
     card->rca = 0;
     card->high_capacity = false;
     card->blocks = 0;
+    card->max_blocks = max_blocks;
 
     rc = sdhci_set_bus_width(host, 1);
     if (rc) {
@@ -257,7 +260,7 @@ int sd_card_read_blocks(const struct sd_card *card, uint64_t lba, void *buf, siz
     }
 
     while (count) {
-        size_t n = count > SD_MAX_BLOCKS_PER_CMD ? SD_MAX_BLOCKS_PER_CMD : count;
+        size_t n = count > card->max_blocks ? card->max_blocks : count;
         struct sdhci_cmd cmd = {
             .index = n > 1 ? SD_CMD_READ_MULTIPLE_BLOCK : SD_CMD_READ_SINGLE_BLOCK,
             .resp_type = SDHCI_RESP_R1,
