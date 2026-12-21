@@ -416,4 +416,15 @@ else
   )
 
   test('gpt', test_gpt, args: [golden_sd, golden_simg])
+
+  # The SD card driver against a fake host controller. tests/host/include
+  # comes first so that its timer.h replaces the one that needs a RISC-V CPU.
+  test_sd_card = executable(
+    'test_sd_card',
+    'tests/host/test_sd_card.c',
+    'src/drivers/mmc/sd_card.c',
+    include_directories: [include_directories('tests/host/include'), hilt_inc],
+  )
+
+  test('sd_card', test_sd_card)
 endif
