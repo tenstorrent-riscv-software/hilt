@@ -402,7 +402,7 @@ static int sd_init(struct sdhci *host, struct sd_card *card)
         return rc;
     }
 
-    rc = sd_card_init(card, host, SD_MAX_CLK_HZ);
+    rc = sd_card_init(card, host, SD_MAX_CLK_HZ, SD_CARD_MAX_BLOCKS_PER_CMD);
     if (rc) {
         /* The controller is up even though no card answered. */
         sdhci_shutdown(host);
