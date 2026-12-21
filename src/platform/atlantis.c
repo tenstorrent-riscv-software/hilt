@@ -125,6 +125,7 @@ const struct boot_image *platform_atlantis_boot_images(size_t *count)
 #define UART1_BASE 0x48110000U
 #define QSPI0_BASE 0x4A000000U
 #define SDIO0_BASE 0xB4020000U
+#define SDIO1_BASE 0xB4030000U
 
 /*
  * clock ceiling for the NOR flash. The bootrom uses 25MHz which is reduced to

@@ -68,8 +68,11 @@ uint64_t uart_clock_frequency(uint32_t osc_frequency, bool haps);
 /* Reference clock of the QSPI controller: the NOCC clock */
 uint64_t qspi_clock_frequency(uint32_t osc_frequency, bool haps);
 
-/* Reference clock for the SDIO controller; dervived from the HSIO clock. */
-uint64_t sdio_clock_frequency(uint32_t osc_frequency, bool haps);
+/*
+ * Reference clock for SDIO controller dev (0 or 1); dervived from the HSIO
+ * clock.
+ */
+uint64_t sdio_clock_frequency(uint32_t osc_frequency, bool haps, unsigned int dev);
 
 /* The RCPU can run in bypass off the oscillator or off the PLL at 600MHz */
 uint64_t rcpu_clock_frequency(uint32_t osc_frequency, bool haps);
