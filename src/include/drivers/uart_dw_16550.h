@@ -17,4 +17,12 @@
  */
 int uart_dw_16550_init(unsigned long base, uint64_t clock_freq, unsigned int baud);
 
+/*
+ * Get the baud rate of the controller based on its divisors and reference
+ * clock. Useful for determining the baud rate used by the previous stage. The
+ * result is the standard rate, 9600 to 921600, within 10% of what the
+ * divisors give, or 0 if there is none or the divisors cannot be read.
+ */
+unsigned int uart_dw_16550_get_baud(unsigned long base, uint64_t clock_freq);
+
 #endif /* __DRIVERS_UART_DW_16550_H__ */
