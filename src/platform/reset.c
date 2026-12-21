@@ -125,7 +125,7 @@ static void cpl_rstctrl_set(unsigned int reg, uint32_t mask, bool set)
  */
 #define CPL_RESET_DELAY_US 1000
 
-void reset_cpl_release(void)
+void reset_cpl_release(bool keep_ref_clock)
 {
     udelay(CPL_RESET_DELAY_US);
 
@@ -140,6 +140,10 @@ void reset_cpl_release(void)
     /* Release them in the opposite order. */
     cpl_rstctrl_set(MMR_CPL_RSTCTRL_COLD_RESET, CPL_RSTCTRL_COLD_RESET_CLUSTER_N, true);
     cpl_rstctrl_set(MMR_CPL_RSTCTRL_WARM_RESET, CPL_RSTCTRL_WARM_RESET_CLUSTER_N, true);
+
+    if (keep_ref_clock) {
+        return;
+    }
 
     /* Switch the CPL clocks back to their own source. */
     cpl_rstctrl_set(MMR_CPL_RSTCTRL_WARM_RESET,

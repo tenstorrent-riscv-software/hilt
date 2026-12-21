@@ -57,5 +57,8 @@ void reset_release_pcie(uint32_t mask);
 /*
  * Put the CPL through a cold and warm reset. This must be run after the Ascalon
  * PLLs are up.
+ *
+ * @param keep_ref_clock true if the CPL should continue running off bypass.
+ * Only used for failure cases when Ascalon PLL's failed to lock..
  */
-void reset_cpl_release(void);
+void reset_cpl_release(bool keep_ref_clock);
