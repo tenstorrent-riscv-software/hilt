@@ -188,6 +188,7 @@ The bits of `options` are the `BOOT_OPTIONS_*` in
 | 3   | `BOOT_OPTIONS_RCPU_BYPASS`     | Leave the RCPU and NOCC PLLs in bypass running at 24MHz |
 | 4   | `BOOT_OPTIONS_HSIO_BYPASS`     | Leave the HSIO PLL in bypass running at 24MHz |
 | 5   | `BOOT_OPTIONS_SD_HIGH_SPEED`   | With the HSIO in bypass, run the SD card clock at 24MHz instead of 400KHz |
+| 6   | `BOOT_OPTIONS_SD_MULTIBLOCK`   | Read the SD card with multiple block reads (CMD18) instead of one block per command (CMD17) |
 
 To achieve the SD boot behavior of the Atlantis bootrom (ZSBL) run with
 BOOT_OPTIONS_HSIO_BYPASS set.
