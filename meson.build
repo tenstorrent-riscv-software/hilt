@@ -162,6 +162,7 @@ if meson.is_cross_build()
     'src/drivers/flash/spi_nor.c',
     'src/drivers/mmc/sdhci.c',
     'src/drivers/mmc/sd_card.c',
+    'src/drivers/otp/otp.c',
     'src/platform/atlantis.c',
     'src/platform/boot_settings.c',
     'src/platform/boot_info.c',
