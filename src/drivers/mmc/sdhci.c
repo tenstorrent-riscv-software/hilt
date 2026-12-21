@@ -33,6 +33,33 @@
 #define SDHCI_SIGNAL_ENABLE   0x38u /* which status bits raise the interrupt */
 #define SDHCI_HOST_VERSION    0xfeu /* 16 bit */
 
+/* The PHY of the Synopsys DesignWare controller, in its vendor area */
+#define SDHCI_PHY_CNFG         0x300u
+#define SDHCI_PHY_CMDPAD_CNFG  0x304u /* 16 bit */
+#define SDHCI_PHY_DATPAD_CNFG  0x306u /* 16 bit */
+#define SDHCI_PHY_CLKPAD_CNFG  0x308u /* 16 bit */
+#define SDHCI_PHY_STBPAD_CNFG  0x30au /* 16 bit */
+#define SDHCI_PHY_RSTNPAD_CNFG 0x30cu /* 16 bit */
+#define SDHCI_PHY_SDCLKDL_CNFG 0x31du /* 8 bit, clock delay line */
+#define SDHCI_PHY_SDCLKDL_DC   0x31eu /* 8 bit, clock delay line delay code */
+#define SDHCI_PHY_DLL_CTRL     0x324u /* 8 bit */
+#define SDHCI_PHY_DLL_CNFG2    0x326u /* 8 bit */
+
+#define SDHCI_PHY_CNFG_RSTN   BIT(0)       /* 1: the PHY is out of reset */
+#define SDHCI_PHY_CNFG_PAD_SP (0xcU << 16) /* PMOS TX drive strength */
+#define SDHCI_PHY_CNFG_PAD_SN (0xcU << 20) /* NMOS TX drive strength */
+
+#define SDHCI_PHY_PAD_RXSEL_3V3         0x2U
+#define SDHCI_PHY_PAD_WEAKPULL_PULLUP   (0x1U << 3)
+#define SDHCI_PHY_PAD_WEAKPULL_PULLDOWN (0x2U << 3)
+#define SDHCI_PHY_PAD_TXSLEW_CTRL_P     (0x3U << 5)
+#define SDHCI_PHY_PAD_TXSLEW_CTRL_N     (0x3U << 9)
+
+#define SDHCI_PHY_SDCLKDL_CNFG_UPDATE BIT(4)
+#define SDHCI_PHY_SDCLKDL_DC_DEFAULT  0x32U
+#define SDHCI_PHY_DLL_CNFG2_JUMPSTEP  0xaU
+#define SDHCI_PHY_DLL_CTRL_ENABLE     BIT(0)
+
 #define SDHCI_TRANSFER_MODE_BLOCK_COUNT BIT(1)
 #define SDHCI_TRANSFER_MODE_AUTO_CMD12  BIT(2)
 #define SDHCI_TRANSFER_MODE_READ        BIT(4)
@@ -304,6 +331,46 @@ int sdhci_send_cmd(const struct sdhci *host, struct sdhci_cmd *cmd)
     return rc;
 }
 
+/*
+ * Set the PHY up for 3.3V signalling. A software reset of the whole controller
+ * puts the PHY back in reset, so this follows every one.
+ */
+static void sdhci_phy_init(const struct sdhci *host)
+{
+    uint16_t pad;
+    uint8_t delay;
+
+    /* Take the PHY out of reset and set the drive strength of its pads. */
+    sdhci_write32(host, SDHCI_PHY_CNFG,
+                  SDHCI_PHY_CNFG_RSTN | SDHCI_PHY_CNFG_PAD_SP | SDHCI_PHY_CNFG_PAD_SN);
+
+    /* The clock delay line is stopped while its delay code changes. */
+    sdhci_write8(host, SDHCI_PHY_SDCLKDL_CNFG, SDHCI_PHY_SDCLKDL_CNFG_UPDATE);
+    sdhci_write8(host, SDHCI_PHY_SDCLKDL_DC, SDHCI_PHY_SDCLKDL_DC_DEFAULT);
+    sdhci_write8(host, SDHCI_PHY_DLL_CNFG2, SDHCI_PHY_DLL_CNFG2_JUMPSTEP);
+    delay = sdhci_read8(host, SDHCI_PHY_SDCLKDL_CNFG);
+    delay &= ~SDHCI_PHY_SDCLKDL_CNFG_UPDATE;
+    sdhci_write8(host, SDHCI_PHY_SDCLKDL_CNFG, delay);
+
+    /* Command, data and reset pads: 3.3V receivers, pulled up. */
+    pad = SDHCI_PHY_PAD_RXSEL_3V3 | SDHCI_PHY_PAD_WEAKPULL_PULLUP |
+          SDHCI_PHY_PAD_TXSLEW_CTRL_P | SDHCI_PHY_PAD_TXSLEW_CTRL_N;
+    sdhci_write16(host, SDHCI_PHY_CMDPAD_CNFG, pad);
+    sdhci_write16(host, SDHCI_PHY_DATPAD_CNFG, pad);
+    sdhci_write16(host, SDHCI_PHY_RSTNPAD_CNFG, pad);
+
+    /* The clock pad only drives. */
+    sdhci_write16(host, SDHCI_PHY_CLKPAD_CNFG,
+                  SDHCI_PHY_PAD_TXSLEW_CTRL_P | SDHCI_PHY_PAD_TXSLEW_CTRL_N);
+
+    /* Strobe pad: pulled down. */
+    pad = SDHCI_PHY_PAD_RXSEL_3V3 | SDHCI_PHY_PAD_WEAKPULL_PULLDOWN |
+          SDHCI_PHY_PAD_TXSLEW_CTRL_P | SDHCI_PHY_PAD_TXSLEW_CTRL_N;
+    sdhci_write16(host, SDHCI_PHY_STBPAD_CNFG, pad);
+
+    sdhci_write8(host, SDHCI_PHY_DLL_CTRL, SDHCI_PHY_DLL_CTRL_ENABLE);
+}
+
 int sdhci_set_clock(struct sdhci *host, uint32_t max_hz)
 {
     uint64_t timeout;
@@ -382,6 +449,8 @@ int sdhci_init(struct sdhci *host, uintptr_t base, uint32_t base_clk_hz)
     if (rc) {
         return rc;
     }
+
+    sdhci_phy_init(host);
 
     /* Polled only: every event sets its status bit and none interrupts. */
     sdhci_write32(host, SDHCI_INT_ENABLE, SDHCI_INT_ALL);
