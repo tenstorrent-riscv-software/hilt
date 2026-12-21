@@ -402,14 +402,22 @@ static int sd_init(struct sdhci *host, struct sd_card *card)
         return rc;
     }
 
-    rc = sd_card_init(card, host, SD_MAX_CLK_HZ, SD_CARD_MAX_BLOCKS_PER_CMD);
+    /*
+     * Read one block per command (CMD17) unless the boot settings ask for
+     * multiple block reads (CMD18).
+     */
+    rc = sd_card_init(card, host, SD_MAX_CLK_HZ,
+                      boot_settings_get_option(BOOT_OPTIONS_SD_MULTIBLOCK)
+                          ? SD_CARD_MAX_BLOCKS_PER_CMD
+                          : 1);
     if (rc) {
         /* The controller is up even though no card answered. */
         sdhci_shutdown(host);
         return rc;
     }
-    printf("Initialized %u MB SD card, %u Hz clock\n", (unsigned int)(card->blocks >> 11),
-           (unsigned int)host->clk_hz);
+    printf("Initialized %u MB SD card, %u Hz clock, up to %u blocks per read command\n",
+           (unsigned int)(card->blocks >> 11), (unsigned int)host->clk_hz,
+           (unsigned int)card->max_blocks);
     return 0;
 }
 

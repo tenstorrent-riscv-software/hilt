@@ -17,6 +17,8 @@
 #define BOOT_OPTIONS_HSIO_BYPASS     BIT(4) /* Leave the HSIO PLL in bypass */
 /* When the HSIO is in bypass, run at 24MHz instead of 400Khz default */
 #define BOOT_OPTIONS_SD_HIGH_SPEED BIT(5)
+/* Read the SD card with multiple block reads, not one block per command */
+#define BOOT_OPTIONS_SD_MULTIBLOCK BIT(6)
 
 /* The platform member of the boot settings and of the boot info */
 #define PLATFORM_UNKNOWN   0u
