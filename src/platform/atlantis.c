@@ -228,15 +228,66 @@ void clock_init(void)
     }
 }
 
+/*
+ * Use the baud rate set by the previous stage unless the baud is being overriden in the
+ * boot settings. For bootrom, there is no previous stage, use the default setting from
+ * boot settings.
+ */
+static uint32_t get_baud(void)
+{
+    uint32_t baud;
+
+    if (boot_settings_get_flag(BOOT_SETTINGS_FLAGS_OVERRIDE_BAUD)) {
+        /* If the baud is overriden in the boot settings use it */
+        return boot_settings_baud();
+    } else if (platform_atlantis_is_bootrom()) {
+        return boot_settings_baud();
+    }
+
+    /* Use the baud rate of the previous stage as calculated from the divisors  */
+    baud = uart_dw_16550_get_baud(
+        UART0_BASE, uart_clock_frequency(boot_settings_frequency(), is_haps()));
+
+    /* If baud is 0, just use the boot settings */
+    if (!baud) {
+        return boot_settings_baud();
+    }
+
+    return baud;
+}
+
+static int platform_console_init(uint32_t base, uint32_t baud)
+{
+    int rc;
+
+    rc = uart_dw_16550_init(
+        base, uart_clock_frequency(boot_settings_frequency(), is_haps()), baud);
+
+    /*
+     * Initialize the console even if uart_init failed to prevent printf()
+     * from writing to address 0x0
+     */
+    console_init(base);
+    return rc;
+}
+
 int platform_atlantis_init(void)
 {
-    int rcpu_rc = 0, nocc_rc = 0;
+    int rcpu_rc = 0, nocc_rc = 0, uart_rc = 0;
+    uint32_t baud;
+
     time_init(rcpu_clock_frequency(boot_settings_frequency(), is_haps()));
 
     reset_release_bus(SOC_BUS_RSTN_NOCC_CLK);
 
     clock_lsio_set_cg_enable(SOC_LSIO_BLK_CG_UART0, true);
     reset_release_lsio(SOC_LSIO_BLK_RST_UART0);
+
+    /*
+     * The inherited baud must be read prior to changing clocking. The clock's must match
+     * what the previous stage set.
+     */
+    baud = get_baud();
 
     /*
      * Set up the RCPU and NOCC clocks prior to initializing the console.
@@ -256,16 +307,8 @@ int platform_atlantis_init(void)
     /* Set up the UART0 pins prior to starting the console. */
     pinctrl_uart0_init(IO_CTRL_MMR_BASE);
 
-    /* Ignore failing uart_init for now until postcodes are added */
-    uart_dw_16550_init(UART0_BASE,
-                       uart_clock_frequency(boot_settings_frequency(), is_haps()),
-                       boot_settings_baud());
-
-    /*
-     * Initialize the console even if uart_init failed to prevent printf()
-     * from writing to address 0x0
-     */
-    console_init(UART0_BASE);
+    /* Initialize the new console after clock changes to the RCPU */
+    uart_rc = platform_console_init(UART0_BASE, baud);
 
     /* Print the errors now that the UART is up */
     if (!boot_settings_valid()) {
@@ -276,6 +319,9 @@ int platform_atlantis_init(void)
     }
     if (nocc_rc) {
         printf("Failure initializing the NOCC clocks rc=%d\n", nocc_rc);
+    }
+    if (uart_rc) {
+        printf("Failure initializing the UART0 console rc=%d\n", uart_rc);
     }
 
     clock_init();
@@ -291,8 +337,7 @@ int platform_atlantis_init(void)
 
     /* Enable UART1 for Ascalon */
     uart_dw_16550_init(UART1_BASE,
-                       uart_clock_frequency(boot_settings_frequency(), is_haps()),
-                       boot_settings_baud());
+                       uart_clock_frequency(boot_settings_frequency(), is_haps()), baud);
 
     return 0;
 }

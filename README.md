@@ -50,7 +50,7 @@ The following meson options can be set at build time:
 | `platform-fw` | string  | `''`      | Platform firmware FIT to add to the NOR           |
 | `ascalon-fw`  | string  | `''`      | Ascalon firmware FIT to add to the NOR            |
 | `frequency`   | integer | `0`       | System clock in Hz. `0` selects 24 MHz.           |
-| `baud`        | integer | `9600`    | Console baud rate.                                |
+| `baud`        | integer | `9600`    | Console baud rate, see below.                     |
 | `platform`    | combo   | `silicon` | `silicon` (also QEMU), `haps-boot` or `haps-pcie` |
 
 Options are set with `-D<option>=<value>`. For example, to provide a platform-fw binary:
@@ -151,6 +151,11 @@ image without rebuilding HILT.
 The struct sits at a fixed offset, `0x400` from the start of the image, and
 `0x100` bytes are reserved for it. The `platform`, `baud` and `frequency`
 meson options set the values a freshly built image holds.
+
+The SRAM image keeps the console at the baud rate the stage before it left
+UART0 at, when that is a standard rate. It uses `baud` when the user set it,
+with its bit in `flags`, or when the stage before did not set the console up.
+The bootrom image is the first stage, so it always uses `baud`.
 
 The layout is `struct boot_settings` in
 [src/include/platform/boot_settings.h](src/include/platform/boot_settings.h).
