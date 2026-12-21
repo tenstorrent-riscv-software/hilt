@@ -81,3 +81,12 @@ uint32_t boot_settings_baud(void);
  */
 uint64_t boot_settings_cpl_cluster_fuse(void);
 uint64_t boot_settings_cpl_reset_vector(void);
+
+/*
+ * What the platform in the boot settings is and which subsystems it has. Each
+ * HAPS model leaves some of them out.
+ */
+bool is_haps(void);
+bool has_pcie(void);
+bool has_hsio(void);
+bool has_mm(void);
