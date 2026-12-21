@@ -146,7 +146,7 @@ BOOTROM=/path/to/bootrom.bin tests/target/run-qemu-boot.sh
 The boot settings are a small struct in the HILT image that holds the settings
 HILT starts with. HILT reads these from the struct at runtime and does not
 depend on compile time options, so they can be read and changed in a built
-image without rebuilding HILT.
+image without rebuilding HILT. See [bset](#bset) for more details.
 
 The struct sits at a fixed offset, `0x400` from the start of the image, and
 `0x100` bytes are reserved for it. The `platform`, `baud` and `frequency`
@@ -194,6 +194,53 @@ BOOT_OPTIONS_HSIO_BYPASS set.
 
 A member never moves or changes meaning. A new member is added at the end with
 the next free flag. The `version` should be incremented when new members are added.
+
+### Bset
+
+The script [tools/bset.py](tools/bset.py) can be used to read and modify
+the boot settings after compiling HILT. It can be useful for debugging
+to turn on and off different settings quickly without rebuilding.
+
+bset.py works on a simg or a bin. `show` prints each member.
+
+```sh
+$ tools/bset.py show build/hilt.simg
+build/hilt.simg: SIMG, boot settings at offset 0x400, version 1, 40 bytes
+  platform          1 (evb)  [default]
+  options           0x0 (none)
+  baud              9600  [default]
+  frequency         0 (0 MHz)  [default]
+  cpl_cluster_fuse  0x0 (harvest strap 0x00, cores enabled: none)  [default]
+  cpl_reset_vector  0x0  [default]
+```
+
+`set` takes one or more `NAME=VALUE` pairs. It writes each member and sets its
+bit in `flags`.
+
+```sh
+tools/bset.py set build/hilt.simg baud=115200 platform=slt
+```
+
+`options` takes a comma separated list of the option names or the raw
+value. It replaces the whole of `options`, so an option that
+is left out of the list is cleared.
+
+```sh
+$ tools/bset.py set build/hilt.simg options=no-watchdog,sram-boot
+  options = 0x5 (sram-boot, no-watchdog)
+build/hilt.simg: 1 member(s) changed
+```
+
+For a SIMG, `set` also updates the payload CRC, the payload hash and the header
+CRC.
+
+`nor.img` and `sd.img` hold a copy of `hilt.simg` and `bset.py` does not read
+them, so build them again from the changed SIMG with `tools/mknor.py` or
+`tools/mksd.py`:
+
+```sh
+tools/mksd.py -o build/sd.img build/hilt.simg build/platform-fw.fit
+```
 
 ## Boot info
 
