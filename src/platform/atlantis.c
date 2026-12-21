@@ -205,6 +205,21 @@ static int firewall_enable_access(void)
     return 0;
 }
 
+/* Ungate SD host controller dev, take it out of reset and say a card is in. */
+static void sdio0_enable(void)
+{
+    clock_hsio_set_cg_enable(HSIO_BLK_CG_SDIO0, true);
+    reset_release_hsio(HSIO_BLK_RST_SDIO0);
+    clock_sd_sys_cfg(MMR_HSIO_SDIO0_SYS_CFG);
+}
+
+static void sdio1_enable(void)
+{
+    clock_hsio_set_cg_enable(HSIO_BLK_CG_SDIO1, true);
+    reset_release_hsio(HSIO_BLK_RST_SDIO1);
+    clock_sd_sys_cfg(MMR_HSIO_SDIO1_SYS_CFG);
+}
+
 void clock_init(void)
 {
     if (platform_atlantis_is_bootrom()) {
@@ -216,9 +231,7 @@ void clock_init(void)
         } else if (mode == SOC_RCPU_BOOT_MODE_SEL_SD) {
             /* Enable the HSIO in bypass to access the SD card. */
             clock_hsio_init(true, boot_settings_get_option(BOOT_OPTIONS_SD_HIGH_SPEED));
-            clock_hsio_set_cg_enable(HSIO_BLK_CG_SDIO0, true);
-            reset_release_hsio(HSIO_BLK_RST_SDIO0);
-            clock_sd_sys_cfg(MMR_HSIO_SDIO0_SYS_CFG);
+            sdio0_enable();
         }
         return;
     }
@@ -421,12 +434,21 @@ static int sd_block_read(void *ctx, uint64_t lba, void *buf, size_t count)
     return sd_card_read_blocks(ctx, lba, buf, count);
 }
 
-static int sd_init(struct sdhci *host, struct sd_card *card)
+static int sd_init_dev(struct sdhci *host, struct sd_card *card, unsigned int dev)
 {
     int rc;
+    uint32_t base;
 
-    rc = sdhci_init(host, SDIO0_BASE,
-                    sdio_clock_frequency(boot_settings_frequency(), is_haps()));
+    if (dev == 0) {
+        base = SDIO0_BASE;
+    } else if (dev == 1) {
+        base = SDIO1_BASE;
+    } else {
+        return -EINVAL;
+    }
+
+    rc = sdhci_init(host, base,
+                    sdio_clock_frequency(boot_settings_frequency(), is_haps(), dev));
     if (rc) {
         return rc;
     }
@@ -442,10 +464,33 @@ static int sd_init(struct sdhci *host, struct sd_card *card)
     if (rc) {
         /* The controller is up even though no card answered. */
         sdhci_shutdown(host);
+    }
+    return rc;
+}
+
+/*
+ * Set up the card on SDIO0, or failing that on SDIO1. On success *dev is the
+ * number of the controller the card is on.
+ */
+static int sd_init(struct sdhci *host, struct sd_card *card, unsigned int *dev)
+{
+    unsigned int d = 0;
+    int rc;
+
+    rc = sd_init_dev(host, card, d);
+    if (rc) {
+        printf("SDIO0 init failed rc=%d, trying SDIO1\n", rc);
+        d = 1;
+        /* The bootrom only enables SDIO0, and nothing does if HSIO was off. */
+        sdio1_enable();
+        rc = sd_init_dev(host, card, d);
+    }
+    if (rc) {
         return rc;
     }
-    printf("Initialized %u MB SD card, %u Hz clock, up to %u blocks per read command\n",
-           (unsigned int)(card->blocks >> 11), (unsigned int)host->clk_hz,
+    *dev = d;
+    printf("Initialized %u MB SD card on SDIO%u, %u Hz clock, up to %u blocks per read command\n",
+           (unsigned int)(card->blocks >> 11), d, (unsigned int)host->clk_hz,
            (unsigned int)card->max_blocks);
     return 0;
 }
@@ -491,6 +536,7 @@ static int sd_find_image(const struct boot_image *image, const struct block_dev 
 static int load_image_sd(const struct boot_image *image, uint32_t *entry)
 {
     int rc, shutdown_rc;
+    unsigned int sdio;
     struct image_source src;
     struct block_dev dev = {
         .ctx = &sd_card,
@@ -500,7 +546,7 @@ static int load_image_sd(const struct boot_image *image, uint32_t *entry)
     };
 
     /* Shutting the controller down powers the card off, so start over. */
-    rc = sd_init(&sdhci, &sd_card);
+    rc = sd_init(&sdhci, &sd_card, &sdio);
     if (rc) {
         printf("SD init failed rc=%d\n", rc);
         return rc;
@@ -511,7 +557,7 @@ static int load_image_sd(const struct boot_image *image, uint32_t *entry)
     if (!rc) {
         rc = boot_image_load_image(image, &image_source_read, &src, entry);
         if (rc) {
-            printf("failed to load boot_images from SD rc=%d\n", rc);
+            printf("failed to load boot_images from SDIO%u rc=%d\n", sdio, rc);
         }
     }
 
