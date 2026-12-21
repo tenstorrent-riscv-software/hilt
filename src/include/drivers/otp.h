@@ -1,0 +1,33 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 Tenstorrent USA, Inc.
+ *
+ * Driver for the Atlantis OTP controller. The controller loads a copy of some
+ * of the fuses into its shadow registers when it leaves reset, and those are
+ * read here.
+ */
+
+#pragma once
+
+#include <types.h>
+
+/* The shadow registers */
+#define OTP_SECURE_BOOT_EN 0x54U
+#define OTP_BOOT_OPTION    0x60U
+
+struct otp {
+    uintptr_t base;
+    bool ready; /* the shadow registers hold the fuses */
+};
+
+/*
+ * Set up the OTP controller at the given base address. The controller must already be
+ * clocked and out of reset.
+ */
+int otp_init(struct otp *otp, uintptr_t base);
+
+/*
+ * Read shadow register reg, one of the offsets above, into *val. -ENODEV if
+ * otp_init() has not succeeded on otp.
+ */
+int otp_read_shadow(const struct otp *otp, unsigned int reg, uint32_t *val);
