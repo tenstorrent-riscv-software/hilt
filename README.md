@@ -34,6 +34,10 @@ will generate a placeholder image. The following tools are required:
 * device-tree-compiler
 * python3-libfdt
 
+The placeholder platform-fw FIT has the CPL firmware, `cpl-fw`, from
+`src/arch/riscv/cplfw_data.bin`. That is the last good, valid image used in the
+corelabs repo, and a static binary is checked in for the time being.
+
 ### Building
 
 To build the application, run the following command:
