@@ -19,6 +19,8 @@
 #define BOOT_OPTIONS_SD_HIGH_SPEED BIT(5)
 /* Read the SD card with multiple block reads, not one block per command */
 #define BOOT_OPTIONS_SD_MULTIBLOCK BIT(6)
+/* Leave the Ascalon cores at the boot pstate, 800MHz, instead of raising it */
+#define BOOT_OPTIONS_ASC_BOOT_PSTATE BIT(7)
 
 /* The platform member of the boot settings and of the boot info */
 #define PLATFORM_UNKNOWN   0u
