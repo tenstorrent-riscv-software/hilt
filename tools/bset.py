@@ -511,6 +511,27 @@ MEMBERS = "platform, options, baud, frequency, cpl_cluster_fuse, " \
           "cpl_reset_vector"
 
 
+def set_epilog() -> str:
+    """The values `set` accepts by name, for its help: the options and the
+    platforms of boot_options.h."""
+    try:
+        defines = read_defines(OPTIONS_HEADER)
+    except OSError:
+        return ""
+
+    lines = ["A VALUE is a number. options also takes a comma separated list "
+             "of these names,", "eg. options=no-watchdog,sram-boot:"]
+    for bit, name in sorted(read_options(defines).items()):
+        lines.append(f"  {name:<18}(bit {bit})")
+
+    lines += ["", "platform also takes one of these names:"]
+    unknown = defines.get("PLATFORM_UNKNOWN")
+    for value, name in sorted(read_names(defines, "PLATFORM_").items()):
+        if value != unknown:
+            lines.append(f"  {name:<18}({value})")
+    return "\n".join(lines)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="bset.py",
@@ -524,7 +545,9 @@ def main(argv=None) -> int:
     show.set_defaults(func=cmd_show)
 
     setter = commands.add_parser(
-        "set", help="change members and mark them as set by the user")
+        "set", help="change members and mark them as set by the user",
+        epilog=set_epilog(),
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     setter.add_argument("image", metavar="IMAGE")
     setter.add_argument("members", metavar="NAME=VALUE", nargs="+",
                         help=f"one of: {MEMBERS}")
