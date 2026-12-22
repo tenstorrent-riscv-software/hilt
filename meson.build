@@ -268,6 +268,13 @@ if meson.is_cross_build()
     build_by_default: true,
   )
 
+  cplfw = custom_target(
+    'cplfw_data.bin',
+    input: meson.current_source_dir() / 'src/arch/riscv/cplfw_data.bin',
+    output: 'cplfw_data.bin',
+    command: ['cp', '@INPUT0@', '@OUTPUT0@'],
+  )
+
   platform_fw_option = get_option('platform-fw')
   if platform_fw_option != ''
     platform_fw_fit = files(platform_fw_option)
@@ -278,7 +285,7 @@ if meson.is_cross_build()
     binman_dir = meson.current_build_dir() / 'platform-fw-binman'
     platform_fw_fit = custom_target(
       'platform-fw.fit',
-      input: ['tools/platform-fw-placeholder.dts', rcpu_runtime],
+      input: ['tools/platform-fw-placeholder.dts', rcpu_runtime, cplfw],
       output: 'platform-fw.fit',
       command: [
         'sh', '-ec',
