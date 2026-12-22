@@ -29,6 +29,10 @@ void reset_release_lsio(uint32_t mask);
 void reset_hold_rcpu(uint32_t mask);
 void reset_release_rcpu(uint32_t mask);
 
+/* Whether the blocks in mask are all out of reset. */
+bool reset_lsio_released(uint32_t mask);
+bool reset_rcpu_released(uint32_t mask);
+
 /* The APLIC reset */
 void reset_hold_aplic(void);
 void reset_release_aplic(void);
