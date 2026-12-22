@@ -36,7 +36,7 @@ struct boot_settings {
     uint8_t reserved;          /* 0x0d: zero */
     uint16_t options;          /* 0x0e: BOOT_OPTIONS_*, see boot_options.h */
     uint32_t baud;             /* 0x10: console baud rate */
-    uint32_t frequency;        /* 0x14: External Ref clock frequency in Hz */
+    uint32_t frequency;        /* 0x14: External ref clock in Hz, 0: platform's default */
     uint64_t cpl_cluster_fuse; /* 0x18: the CPL's cluster fuse word */
     uint64_t cpl_reset_vector; /* 0x20: where the Ascalon cores start */
 };
@@ -81,3 +81,12 @@ uint32_t boot_settings_baud(void);
  */
 uint64_t boot_settings_cpl_cluster_fuse(void);
 uint64_t boot_settings_cpl_reset_vector(void);
+
+/*
+ * What the platform in the boot settings is and which subsystems it has. Each
+ * HAPS model leaves some of them out.
+ */
+bool is_haps(void);
+bool has_pcie(void);
+bool has_hsio(void);
+bool has_mm(void);

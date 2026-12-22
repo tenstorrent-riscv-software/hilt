@@ -8,14 +8,24 @@
  * and LMA's are the same.
  */
 
+#include <csr.h>
+
     .section .text._start, "ax", %progbits
     .globl  _start
     .type   _start, @function
 _start:
-    /* Interrupts stay off; park traps on our own spinner instead of the
-       ZSBL's stale vector until a real handler exists. */
+    /*
+     * Interrupts stay off; park traps on our own spinner instead of the
+     * ZSBL's stale vector until a real handler exists. mtvec is in CLIC
+     * mode: it's the mode CoreLab's FSBL uses, and on hardware mtvec reads
+     * back as CLIC mode whatever mode is written. In CLIC mode traps
+     * enter at the 64-byte aligned base, so trap_spin must be 64-byte
+     * aligned. Ask for CLIC mode, so QEMU, which keeps the other modes,
+     * runs HILT in the same mode.
+     */
     csrci   mstatus, 0x8
     la      t0, trap_spin
+    ori     t0, t0, MTVEC_MODE_CLIC
     csrw    mtvec, t0
 
     /* Enable the FPU: the ilp32d ABI permits FP code anywhere. */
@@ -56,7 +66,7 @@ hang:
     wfi
     j       hang
 
-    .balign 4
+    .balign 64
 trap_spin:
     j       trap_spin
     .size   _start, . - _start

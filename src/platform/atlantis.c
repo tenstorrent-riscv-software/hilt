@@ -19,6 +19,7 @@
 #include <platform/boot_settings.h>
 #include <platform/clock.h>
 #include <platform/layout.h>
+#include <platform/pinctrl.h>
 #include <platform/reset.h>
 #include <platform/soc_mmr.h>
 #include <stdio.h>
@@ -250,6 +251,9 @@ int platform_atlantis_init(void)
         nocc_rc = clock_nocc_init();
     }
 
+    /* Set up the UART0 pins prior to starting the console. */
+    pinctrl_uart0_init(IO_CTRL_MMR_BASE);
+
     /* Ignore failing uart_init for now until postcodes are added */
     uart_dw_16550_init(UART0_BASE,
                        uart_clock_frequency(boot_settings_frequency(), is_haps()),
@@ -274,13 +278,19 @@ int platform_atlantis_init(void)
 
     clock_init();
 
-    if (!platform_atlantis_is_bootrom()) {
-        firewall_enable_access();
-        /* Enable UART1 for Ascalon */
-        uart_dw_16550_init(UART1_BASE,
-                           uart_clock_frequency(boot_settings_frequency(), is_haps()),
-                           boot_settings_baud());
+    if (platform_atlantis_is_bootrom()) {
+        return 0;
     }
+
+    firewall_enable_access();
+
+    /* Set up the pins once the RCPU and LSIO blocks are out of reset */
+    pinctrl_init(IO_CTRL_MMR_BASE);
+
+    /* Enable UART1 for Ascalon */
+    uart_dw_16550_init(UART1_BASE,
+                       uart_clock_frequency(boot_settings_frequency(), is_haps()),
+                       boot_settings_baud());
 
     return 0;
 }

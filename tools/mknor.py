@@ -14,33 +14,19 @@
 #
 
 import argparse
+import itertools
 import os
-import re
 import sys
 
+from cdefines import read_defines
 from mksimg import (
     SIMG_MAGIC,
     SIMG_PAYLOAD_HILT_BOOT,
-    SIMG_PAYLOAD_PLATFORM_FW,
     parse_simg,
 )
 
 LAYOUT_HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "..", "src", "include", "platform", "layout.h")
-
-_DEFINE_RE = re.compile(
-    r"^\s*#\s*define\s+(\w+)\s+(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\s*(?:/\*.*|//.*)?$")
-
-
-def read_defines(path: str) -> dict:
-    """name -> value for every '#define NAME <integer literal>' in a C header."""
-    try:
-        with open(path) as f:
-            return {m[1]: int(m[2], 0)
-                    for m in map(_DEFINE_RE.match, f) if m}
-    except OSError as e:
-        sys.exit(f"mknor: {e}")
-
 
 # Slot name -> prefix of its <IMAGE>_NOR_OFFSET and <IMAGE>_MAX_SIZE defines.
 SLOT_DEFINES = {
@@ -53,7 +39,10 @@ SLOT_DEFINES = {
 def read_nor_layout(path: str) -> tuple:
     """(NOR offset -> slot name, slot name -> max image size), from the
     <IMAGE>_NOR_OFFSET and <IMAGE>_MAX_SIZE defines."""
-    defines = read_defines(path)
+    try:
+        defines = read_defines(path)
+    except OSError as e:
+        sys.exit(f"mknor: {e}")
     layout = {}
     max_sizes = {}
     for slot, image in SLOT_DEFINES.items():
@@ -69,7 +58,7 @@ def read_nor_layout(path: str) -> tuple:
 
     # A slot's size limit must not reach into the slot after it.
     offsets = sorted(layout)
-    for off, nxt in zip(offsets, offsets[1:]):
+    for off, nxt in itertools.pairwise(offsets):
         slot = layout[off]
         if off + max_sizes[slot] > nxt:
             sys.exit(f"mknor: {path}: {slot} at {off:#x} with max size "
@@ -117,7 +106,7 @@ def slot_sizes(flash_size: int) -> dict:
     """offset -> slot size: up to where the next slot begins (or the flash
     ends), capped at the loader's size limit for the image."""
     offsets = sorted(NOR_LAYOUT)
-    ends = offsets[1:] + [flash_size]
+    ends = [*offsets[1:], flash_size]
     return {off: max(0, min(min(end, flash_size) - off, MAX_SIZES[NOR_LAYOUT[off]]))
             for off, end in zip(offsets, ends)}
 

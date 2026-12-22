@@ -16,6 +16,7 @@ it treats every string in them as untrusted.
 
 import argparse
 import html
+import itertools
 import json
 import os
 import re
@@ -56,7 +57,7 @@ def read_sections(objdump, elf):
     sections = []
     lines = run(objdump, "-h", elf).splitlines()
     # Each section is a line of numbers and then a line of flags.
-    for line, flags in zip(lines, lines[1:]):
+    for line, flags in itertools.pairwise(lines):
         m = SECTION.match(line)
         if not m:
             continue

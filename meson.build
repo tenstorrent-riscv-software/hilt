@@ -38,6 +38,7 @@ bin2hex = files('tools/bin2hex.py')
 mksimg= files('tools/mksimg.py')
 mknor = files('tools/mknor.py')
 mksd = files('tools/mksd.py')
+cdefines = files('tools/cdefines.py')
 
 # Vendored libfdt is not built from lib/libfdt/meson.build. The headers are
 # system includes so that warnings in them do not fail hilt's werror build.
@@ -68,7 +69,8 @@ if meson.is_cross_build()
   ).stdout().strip()
   add_project_arguments('-nostdinc', '-idirafter', gcc_include_dir, language: 'c')
 
-  # Override the 24Mhz external clock value.
+  # External reference clock in Hz, if overridden. Otherwise HILT uses the
+  # default of the platform it runs on, see src/platform/boot_settings.c.
   frequency = get_option('frequency')
   if frequency != 0
     add_project_arguments('-DOSC_CLOCK_FREQUENCY=' + frequency.to_string() + 'U',
@@ -165,6 +167,7 @@ if meson.is_cross_build()
     'src/platform/boot_info.c',
     'src/platform/reset.c',
     'src/platform/clock.c',
+    'src/platform/pinctrl.c',
     'src/main.c',
     'src/timer.c',
     image_sources,
@@ -285,7 +288,7 @@ if meson.is_cross_build()
     input: [mknor, nor_images],
     output: 'nor.img',
     command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: files('src/include/platform/layout.h'),
+    depend_files: [files('src/include/platform/layout.h'), cdefines],
     build_by_default: true,
   )
 
@@ -307,7 +310,12 @@ if meson.is_cross_build()
     input: [mksd, nor_images],
     output: 'sd.img',
     command: [python, '@INPUT0@', '-o', '@OUTPUT@', nor_images],
-    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
+    depend_files: [
+      files('src/include/platform/layout.h'),
+      mknor,
+      mksimg,
+      cdefines,
+    ],
     build_by_default: true,
   )
 else
@@ -399,7 +407,12 @@ else
     input: [mksd, golden_simg],
     output: 'golden-sd.img',
     command: [python, '@INPUT0@', '-o', '@OUTPUT@', '@INPUT1@'],
-    depend_files: [files('src/include/platform/layout.h'), mknor, mksimg],
+    depend_files: [
+      files('src/include/platform/layout.h'),
+      mknor,
+      mksimg,
+      cdefines,
+    ],
   )
 
   test('gpt', test_gpt, args: [golden_sd, golden_simg])

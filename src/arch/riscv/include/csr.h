@@ -6,6 +6,13 @@
 #ifndef __CSR_H__
 #define __CSR_H__
 
+/*
+ * mtvec mode for CLIC mode, which CoreLab's FSBL uses, and which mtvec reads
+ * back as on hardware whatever mode is written. Traps enter at the base,
+ * which is 64-byte aligned.
+ */
+#define MTVEC_MODE_CLIC 0x3
+
 #ifndef __ASSEMBLER__
 
 #define CSR_MHARTID 0xf14

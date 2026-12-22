@@ -180,9 +180,9 @@ del _off, _name, _code
 def load_rsa3072_key(key_path: str):
     """Load an RSA-3072 private key from a PEM file (pyca cryptography)."""
     try:
+        from cryptography.hazmat.backends import default_backend
         from cryptography.hazmat.primitives import serialization
         from cryptography.hazmat.primitives.asymmetric import rsa
-        from cryptography.hazmat.backends import default_backend
     except ImportError:
         sys.exit("this requires the 'cryptography' package "
                  "(pip install cryptography)")
@@ -214,9 +214,9 @@ def rsa3072_verify(modulus: bytes, signed_region: bytes, signature: bytes) -> bo
     """True if `signature` is a valid RSASSA-PKCS#1 v1.5 / SHA-256 signature over
     signed_region for the public key given by `modulus` (big-endian, exponent
     65537). Used by the self-test to confirm re-signed images verify."""
+    from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.asymmetric import padding, rsa
-    from cryptography.exceptions import InvalidSignature
     n = int.from_bytes(modulus, "big")
     pub = rsa.RSAPublicNumbers(65537, n).public_key()
     try:
@@ -309,7 +309,7 @@ def make_simg_fsbl(fsbl: bytes, key=None, auth_key_slot: int = 0,
                    revocation_bitmap: int = 0,
                    domain: bytes = SIMG_DOMAIN_ZSBL,
                    payload_type: int = SIMG_PAYLOAD_HILT_BOOT,
-                   app_name: bytes = None) -> bytes:
+                   app_name: bytes | None = None) -> bytes:
     """FSBL 'patch' form: the FSBL reserves a 512-byte header area at its start,
     so the SIMG header replaces it and the payload is fsbl[512:]. The 4-byte
     magic at offset 0 is a 'j .+0x200' trampoline jumping over the header. The
@@ -437,8 +437,8 @@ def main(argv=None) -> int:
                              "new one (default: prepend)")
     parser.add_argument("--payload-type", type=_payload_type, default="hilt-boot",
                         metavar="TYPE",
-                        help="one of %s, or an integer (default: hilt-boot)"
-                             % ", ".join(PAYLOAD_TYPES))
+                        help=f"one of {', '.join(PAYLOAD_TYPES)}, or an integer "
+                             "(default: hilt-boot)")
     parser.add_argument("--domain", metavar="DOMAIN",
                         help="verifying stage: ZSBL, FSBL or USER "
                              "(default: derived from the payload type)")
