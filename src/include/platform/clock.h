@@ -25,6 +25,10 @@ void clock_gmac_set_cg_enable(uint32_t mask, bool enable);
 
 void clock_pcie_set_cg_enable(uint32_t mask, bool enable);
 
+/* Whether all the clock gate of a given mask is open. */
+bool clock_lsio_cg_enabled(uint32_t mask);
+bool clock_rcpu_cg_enabled(uint32_t mask);
+
 /*
  * DDR, MM, HSIO, and PCIe all sit behind bus. They have an option for running
  * the PLL in bypass to run off the external oscillator. Set bypass to true to

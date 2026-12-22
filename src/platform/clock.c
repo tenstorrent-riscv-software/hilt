@@ -27,6 +27,12 @@ static void clock_set_cg_enable(uintptr_t addr, uint32_t mask, bool enable)
     udelay(CLOCK_GATE_DELAY_US);
 }
 
+/* Whether every gate in mask is open */
+static bool clock_cg_enabled(uintptr_t addr, uint32_t mask)
+{
+    return (mmio_read32(addr) & mask) == mask;
+}
+
 void clock_lsio_set_cg_enable(uint32_t mask, bool enable)
 {
     clock_set_cg_enable(SOC_MMR_BASE + MMR_SOC_LSIO_BLK_CG, mask, enable);
@@ -40,6 +46,16 @@ void clock_bus_set_cg_enable(uint32_t mask, bool enable)
 void clock_rcpu_set_cg_enable(uint32_t mask, bool enable)
 {
     clock_set_cg_enable(SOC_MMR_BASE + MMR_SOC_RCPU_BLK_CG, mask, enable);
+}
+
+bool clock_lsio_cg_enabled(uint32_t mask)
+{
+    return clock_cg_enabled(SOC_MMR_BASE + MMR_SOC_LSIO_BLK_CG, mask);
+}
+
+bool clock_rcpu_cg_enabled(uint32_t mask)
+{
+    return clock_cg_enabled(SOC_MMR_BASE + MMR_SOC_RCPU_BLK_CG, mask);
 }
 
 void clock_mm_set_cg_enable(uint32_t mask, bool enable)
