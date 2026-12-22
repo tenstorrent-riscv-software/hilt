@@ -599,10 +599,11 @@ int clock_device_init(void)
 
     /*
      * Reset every block and release it again, so one that an earlier stage
-     * used does not keep its state. UART0 is left alone: it is the console.
+     * used does not keep its state. UART0 is left alone: it is the console. OTP is also
+     * left alone since it will reenable auto-refresh with timing defaulting to 24 MHz.
      */
     reset_hold_lsio(SOC_LSIO_BLK_RST_ALL & ~SOC_LSIO_BLK_RST_UART0);
-    reset_hold_rcpu(SOC_RCPU_BLK_RST_ALL);
+    reset_hold_rcpu(SOC_RCPU_BLK_RST_ALL & ~SOC_RCPU_BLK_RST_OTP);
     reset_hold_aplic();
 
     reset_release_rcpu(SOC_RCPU_BLK_RST_ALL);

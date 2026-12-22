@@ -233,6 +233,15 @@ void clock_init(void)
 
 static struct otp otp;
 
+static bool otp_accessible(void)
+{
+    if (!has_otp()) {
+        return false;
+    }
+    return clock_rcpu_cg_enabled(SOC_RCPU_BLK_CG_OTP) &&
+           reset_rcpu_released(SOC_RCPU_BLK_RST_OTP);
+}
+
 static int otp_enable(void)
 {
     if (!has_otp()) {
@@ -266,6 +275,13 @@ int platform_atlantis_init(void)
          * The RCPU and NOCC run from their PLLs unless the boot settings ask
          * for bypass. The bootrom image always leaves them in bypass.
          */
+        if (otp_accessible()) {
+            /*
+             * If the previous stage brought the OTP out of reset, disable auto-refresh
+             * prior to making clock changes
+             */
+            otp_refresh_disable(&otp, OTP_BASE);
+        }
         rcpu_rc = clock_rcpu_init(boot_settings_frequency(), is_haps());
         nocc_rc = clock_nocc_init();
     }
