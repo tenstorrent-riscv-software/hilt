@@ -15,6 +15,10 @@
 #define OTP_STATUS_RDY         BIT(0)
 #define OTP_STATUS_COMP_AUTODW BIT(1) /* power on load of the fuses is complete */
 
+/* Periodic reload of the shadows of non-secure bytes 0-3 from the fuses */
+#define OTP_REFRESH_CTRL    0x28U
+#define OTP_REFRESH_CTRL_EN BIT(0)
+
 /*
  * Timing of the fuse macro's reset, read and program signals, each field a
  * count of OTP clock cycles.
@@ -75,6 +79,25 @@ static uint32_t otp_read(const struct otp *otp, unsigned int reg)
 static void otp_write(const struct otp *otp, unsigned int reg, uint32_t val)
 {
     mmio_write32(otp->base + reg, val);
+}
+
+static void otp_set_refresh(const struct otp *otp, bool enable)
+{
+    uint32_t val = otp_read(otp, OTP_REFRESH_CTRL);
+
+    if (enable) {
+        val |= OTP_REFRESH_CTRL_EN;
+    } else {
+        val &= ~OTP_REFRESH_CTRL_EN;
+    }
+    otp_write(otp, OTP_REFRESH_CTRL, val);
+}
+
+void otp_refresh_disable(struct otp *otp, uintptr_t base)
+{
+    otp->base = base;
+    otp->ready = false;
+    otp_set_refresh(otp, false);
 }
 
 /*
@@ -161,6 +184,8 @@ int otp_init(struct otp *otp, uintptr_t base, uint32_t clk_hz)
         return rc;
     }
 
+    /* Enable auto-refresh now that the timing is updated. */
+    otp_set_refresh(otp, true);
     otp->ready = true;
     return 0;
 }
