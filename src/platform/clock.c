@@ -363,9 +363,33 @@ static void select_pll(uint32_t config, bool pll)
     soc_mmr_write(config, reg);
 }
 
+/*
+ * Check whether a clock is already running off a locked PLL with the expected dividers.
+ * Used to avoid reinitializing PLLs that were setup by the previous stage.
+ */
+static bool running_on_pll(uint32_t config, uint32_t pll_cfg,
+                           const struct pll_dividers *div)
+{
+    const uint32_t mask = PLL_CFG_LOCK | PLL_CFG_BYPASS | PLL_CFG_REF_DIV_MASK |
+                          PLL_CFG_POST_DIV1_MASK | PLL_CFG_POST_DIV2_MASK |
+                          PLL_CFG_FB_DIV_MASK;
+    const uint32_t want = PLL_CFG_LOCK | div->ref_div << PLL_CFG_REF_DIV_SHIFT |
+                          div->post_div1 << PLL_CFG_POST_DIV1_SHIFT |
+                          div->post_div2 << PLL_CFG_POST_DIV2_SHIFT |
+                          div->fb_div << PLL_CFG_FB_DIV_SHIFT;
+
+    return (soc_mmr_read(config) & SOC_CFG_CLK_SEL) &&
+           (soc_mmr_read(pll_cfg) & mask) == want;
+}
+
 int clock_rcpu_init(uint32_t osc_frequency, bool haps)
 {
     int rc;
+
+    if (running_on_pll(MMR_SOC_RCPU_DIV_CFG, MMR_SOC_PLL_RCPU_CFG, &rcpu_pll_dividers)) {
+        time_init(rcpu_clock_frequency(osc_frequency, haps));
+        return 0;
+    }
 
     select_pll(MMR_SOC_RCPU_DIV_CFG, false);
 
@@ -389,6 +413,10 @@ int clock_rcpu_init(uint32_t osc_frequency, bool haps)
 int clock_nocc_init(void)
 {
     int rc;
+
+    if (running_on_pll(MMR_SOC_NOCC_CLK_CFG, MMR_SOC_PLL_NOCC_CFG, &nocc_pll_dividers)) {
+        return 0;
+    }
 
     select_pll(MMR_SOC_NOCC_CLK_CFG, false);
 
