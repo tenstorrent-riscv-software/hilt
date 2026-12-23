@@ -49,10 +49,10 @@ int clock_hsio_init(bool bypass, bool high_speed);
 
 int clock_pcie_init(bool bypass);
 
-/* Enable the RCPU PLL and run the RCPU off it */
+/* Enable the RCPU PLL and run the RCPU off it, unless it already runs off it */
 int clock_rcpu_init(uint32_t osc_frequency, bool haps);
 
-/* Enable the NOCC PLL and run the NOCC off it.*/
+/* Enable the NOCC PLL and run the NOCC off it, unless it already runs off it */
 int clock_nocc_init(void);
 
 /* Enable the PLLs of the Ascalon subsystem. */
