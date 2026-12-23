@@ -22,9 +22,14 @@ struct otp {
 
 /*
  * Set up the OTP controller at the given base address. The controller must already be
- * clocked and out of reset.
+ * clocked at, clk_hz, and out of reset. This updates the otp_timing registers. This must
+ * be called whenever the OTP clock source is called.
+ *
+ * The maximum frequency that will stay within the timing ranges is 511MHz. A frequency
+ * greater than 511MHz will still program the OTP timing clamped to the highest allowed
+ * value. It will return an -ERANGE error.
  */
-int otp_init(struct otp *otp, uintptr_t base);
+int otp_init(struct otp *otp, uintptr_t base, uint32_t clk_hz);
 
 /*
  * Read shadow register reg, one of the offsets above, into *val. -ENODEV if
