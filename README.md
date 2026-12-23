@@ -257,6 +257,7 @@ The bits of `options` are the `BOOT_OPTIONS_*` in
 | 5   | `BOOT_OPTIONS_SD_HIGH_SPEED`   | With the HSIO in bypass, run the SD card clock at 24MHz instead of 400KHz |
 | 6   | `BOOT_OPTIONS_SD_MULTIBLOCK`   | Read the SD card with multiple block reads (CMD18) instead of one block per command (CMD17) |
 | 7   | `BOOT_OPTIONS_ASC_BOOT_PSTATE` | Leave the Ascalon cores at the boot pstate, 800MHz, instead of raising them to 1380MHz |
+| 8   | `BOOT_OPTIONS_BYPASS_LOAD_IMAGES` | Don't load the images from the boot medium; they are already in memory (e.g. loaded over JTAG), so jump to them there |
 
 To achieve the SD boot behavior of the Atlantis bootrom (ZSBL) run with
 BOOT_OPTIONS_HSIO_BYPASS set.

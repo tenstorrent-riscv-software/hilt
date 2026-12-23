@@ -26,6 +26,14 @@
 #define CPL_SRAM_BASE 0xa2140000
 #define CPL_SRAM_SIZE 0x10000
 
+/*
+ * Entry of the RCPU runtime, past the 512-byte SIMG header at the start of
+ * its window in RCPU SRAM. This is not used when the RCPU runtime is loaded from a FIT.
+ * Only used when loading images is bypassed.
+ * are already in memory.
+ */
+#define RCPU_RUNTIME_ENTRY 0x20140200
+
 #define U_BOOT_ENV_OFFSET   0x20000
 #define U_BOOT_ENV_MAX_SIZE 0x20000
 

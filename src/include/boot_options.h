@@ -21,6 +21,11 @@
 #define BOOT_OPTIONS_SD_MULTIBLOCK BIT(6)
 /* Leave the Ascalon cores at the boot pstate, 800MHz, instead of raising it */
 #define BOOT_OPTIONS_ASC_BOOT_PSTATE BIT(7)
+/*
+ * Do not load the images from the boot medium: they are already in memory,
+ * for example put there over JTAG, so jump to them where they are.
+ */
+#define BOOT_OPTIONS_BYPASS_LOAD_IMAGES BIT(8)
 
 /* The platform member of the boot settings and of the boot info */
 #define PLATFORM_UNKNOWN   0u

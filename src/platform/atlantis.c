@@ -56,6 +56,7 @@ bool platform_atlantis_is_bootrom(void)
         .max_size = HILT_BOOT_MAX_SIZE,      \
         .nor_offset = HILT_BOOT_NOR_OFFSET,  \
         .sd_partition = NULL,                \
+        .preloaded_entry = HILT_BOOT_LOAD_ADDR, \
     }
 
 static const struct boot_image bootrom_images[] = {
@@ -81,6 +82,7 @@ static bool platform_fw_load_ok(uint32_t addr, size_t size);
         .nor_offset = PLATFORM_FW_NOR_OFFSET,     \
         .sd_partition = PLATFORM_FW_SD_PARTITION, \
         .load_ok = platform_fw_load_ok,           \
+        .preloaded_entry = RCPU_RUNTIME_ENTRY,    \
     }
 
 /* Images to be loaded by the HILT boot stage */
@@ -652,6 +654,12 @@ int platform_atlantis_load_boot_image(const struct boot_image *image, uint32_t *
     int rc;
     if (!image || !entry) {
         return -EINVAL;
+    }
+
+    if (boot_settings_get_option(BOOT_OPTIONS_BYPASS_LOAD_IMAGES)) {
+        printf("%s: not loaded, assuming it is already in memory\n", image->name);
+        *entry = image->preloaded_entry;
+        return 0;
     }
 
     if (otp_secure_boot_enabled(&otp)) {
