@@ -27,6 +27,12 @@ static void clock_set_cg_enable(uintptr_t addr, uint32_t mask, bool enable)
     udelay(CLOCK_GATE_DELAY_US);
 }
 
+/* Whether every gate in mask is open */
+static bool clock_cg_enabled(uintptr_t addr, uint32_t mask)
+{
+    return (mmio_read32(addr) & mask) == mask;
+}
+
 void clock_lsio_set_cg_enable(uint32_t mask, bool enable)
 {
     clock_set_cg_enable(SOC_MMR_BASE + MMR_SOC_LSIO_BLK_CG, mask, enable);
@@ -40,6 +46,16 @@ void clock_bus_set_cg_enable(uint32_t mask, bool enable)
 void clock_rcpu_set_cg_enable(uint32_t mask, bool enable)
 {
     clock_set_cg_enable(SOC_MMR_BASE + MMR_SOC_RCPU_BLK_CG, mask, enable);
+}
+
+bool clock_lsio_cg_enabled(uint32_t mask)
+{
+    return clock_cg_enabled(SOC_MMR_BASE + MMR_SOC_LSIO_BLK_CG, mask);
+}
+
+bool clock_rcpu_cg_enabled(uint32_t mask)
+{
+    return clock_cg_enabled(SOC_MMR_BASE + MMR_SOC_RCPU_BLK_CG, mask);
 }
 
 void clock_mm_set_cg_enable(uint32_t mask, bool enable)
@@ -583,10 +599,11 @@ int clock_device_init(void)
 
     /*
      * Reset every block and release it again, so one that an earlier stage
-     * used does not keep its state. UART0 is left alone: it is the console.
+     * used does not keep its state. UART0 is left alone: it is the console. OTP is also
+     * left alone since it will reenable auto-refresh with timing defaulting to 24 MHz.
      */
     reset_hold_lsio(SOC_LSIO_BLK_RST_ALL & ~SOC_LSIO_BLK_RST_UART0);
-    reset_hold_rcpu(SOC_RCPU_BLK_RST_ALL);
+    reset_hold_rcpu(SOC_RCPU_BLK_RST_ALL & ~SOC_RCPU_BLK_RST_OTP);
     reset_hold_aplic();
 
     reset_release_rcpu(SOC_RCPU_BLK_RST_ALL);
@@ -751,4 +768,18 @@ uint64_t mtimer_clock_frequency(uint32_t osc_frequency, bool haps)
     div4 = (cfg & SOC_RCPU_DIV_CFG_DIV4_MASK) >> SOC_RCPU_DIV_CFG_DIV4_SHIFT;
     rtc = (cfg & SOC_RCPU_DIV_CFG_RTC_MASK) >> SOC_RCPU_DIV_CFG_RTC_SHIFT;
     return rcpu_clock_frequency(osc_frequency, haps) / (div4 + 1) / (rtc + 1);
+}
+
+uint64_t otp_clock_frequency(uint32_t osc_frequency, bool haps)
+{
+    uint32_t div2;
+
+    /* The HAPS models clock the OTP controller at the oscillator rate. */
+    if (haps) {
+        return osc_frequency;
+    }
+
+    div2 = (soc_mmr_read(MMR_SOC_RCPU_DIV_CFG) & SOC_RCPU_DIV_CFG_DIV2_MASK) >>
+           SOC_RCPU_DIV_CFG_DIV2_SHIFT;
+    return rcpu_clock_frequency(osc_frequency, haps) / (div2 + 1);
 }

@@ -25,6 +25,10 @@ void clock_gmac_set_cg_enable(uint32_t mask, bool enable);
 
 void clock_pcie_set_cg_enable(uint32_t mask, bool enable);
 
+/* Whether all the clock gate of a given mask is open. */
+bool clock_lsio_cg_enabled(uint32_t mask);
+bool clock_rcpu_cg_enabled(uint32_t mask);
+
 /*
  * DDR, MM, HSIO, and PCIe all sit behind bus. They have an option for running
  * the PLL in bypass to run off the external oscillator. Set bypass to true to
@@ -76,6 +80,9 @@ uint64_t rcpu_clock_frequency(uint32_t osc_frequency, bool haps);
 
 /* Rate of the RCPU machine timer, which counts rcpu_rtc_clk */
 uint64_t mtimer_clock_frequency(uint32_t osc_frequency, bool haps);
+
+/* Clock of the OTP controller: the RCPU clock through its div2 divider */
+uint64_t otp_clock_frequency(uint32_t osc_frequency, bool haps);
 
 /*
  * Set the HSIO_SYS_CFG register for a eMMC or SDIO device. This tells the SD

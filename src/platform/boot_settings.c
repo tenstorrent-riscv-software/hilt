@@ -154,6 +154,12 @@ bool has_mm(void)
     return settings()->platform != PLATFORM_HAPS_PCIE;
 }
 
+bool has_otp(void)
+{
+    /* The HAPS PCIe model has no OTP controller */
+    return settings()->platform != PLATFORM_HAPS_PCIE;
+}
+
 uint32_t get_boot_mode(void)
 {
     uint32_t reg = soc_mmr_read(MMR_SOC_RCPU_BOOT_MODE);

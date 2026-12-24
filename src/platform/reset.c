@@ -22,6 +22,12 @@ static void reset_clear_bits(unsigned int reg, uint32_t mask)
     soc_mmr_write(reg, soc_mmr_read(reg) & ~mask);
 }
 
+/* Whether every block in mask is out of reset */
+static bool reset_bits_released(unsigned int reg, uint32_t mask)
+{
+    return (soc_mmr_read(reg) & mask) == mask;
+}
+
 void reset_hold_bus(uint32_t mask)
 {
     reset_clear_bits(MMR_SOC_BUS_RSTN, mask);
@@ -50,6 +56,16 @@ void reset_hold_rcpu(uint32_t mask)
 void reset_release_rcpu(uint32_t mask)
 {
     reset_set_bits(MMR_SOC_RCPU_BLK_RST, mask);
+}
+
+bool reset_lsio_released(uint32_t mask)
+{
+    return reset_bits_released(MMR_SOC_LSIO_BLK_RST, mask);
+}
+
+bool reset_rcpu_released(uint32_t mask)
+{
+    return reset_bits_released(MMR_SOC_RCPU_BLK_RST, mask);
 }
 
 void reset_hold_aplic(void)
